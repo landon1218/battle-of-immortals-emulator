@@ -1,0 +1,17 @@
+{
+  "host": "127.0.0.1",
+  "ports": [30001, 30002, 30003, 30004],
+  "database": "boi.db",
+  "open_login": true,
+  "public_open_login": false,
+  "exp_rate": 1.0,
+  "coin_rate": 1.0,
+  "drop_rate": 1.0,
+  "pet_exp_rate": 1.0,
+  "pvp_enabled": true,
+  "max_players": 500,
+  "motd": "Welcome to Battle of the Immortals!",
+  "web_host": "127.0.0.1",
+  "web_port": 8080,
+  "web_password": ""
+}

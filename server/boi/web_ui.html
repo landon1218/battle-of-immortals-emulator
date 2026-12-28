@@ -1,0 +1,981 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BOI Server Control Panel</title>
+<style>
+:root{
+  --bg:#0b0f17;--panel:#131a26;--panel2:#1a2333;--border:#263247;--text:#e6edf7;--muted:#8b9bb4;
+  --gold:#e8b948;--gold2:#b88824;--blue:#4c9aff;--green:#2ecc71;--red:#f05454;--purple:#a876ff;--cyan:#36cfc9;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:13px;display:flex;min-height:100vh}
+a{color:var(--blue)}
+.sidebar{width:220px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+.brand{padding:18px 16px;border-bottom:1px solid var(--border)}
+.brand h1{margin:0;font-size:15px;color:var(--gold);letter-spacing:.5px}
+.brand small{color:var(--muted);font-size:11px}
+.nav{padding:10px 8px;display:flex;flex-direction:column;gap:4px;flex:1}
+.nav button{background:none;border:none;color:var(--muted);text-align:left;padding:10px 12px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:500;display:flex;align-items:center;justify-content:space-between;transition:.15s}
+.nav button:hover{background:var(--panel2);color:var(--text)}
+.nav button.active{background:rgba(232,185,72,.14);color:var(--gold);border:1px solid rgba(232,185,72,.3)}
+.sidebar-foot{padding:12px 14px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.topbar{height:52px;background:var(--panel);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 20px;gap:12px}
+.topbar-title{font-size:15px;font-weight:600}
+.status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px;box-shadow:0 0 8px var(--green)}
+.content{padding:18px 20px;flex:1;overflow:auto}
+.tab{display:none}.tab.active{display:block}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:15px}
+.card h2,.card h3{margin:0 0 12px;font-size:14px;color:var(--gold);display:flex;align-items:center;justify-content:space-between}
+.stat-val{font-size:24px;font-weight:700;margin:4px 0}
+.stat-lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;gap:8px}
+input,select,textarea{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;font-size:12.5px;font-family:inherit}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold)}
+input[type=number]{width:105px}
+.btn{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:600;transition:.15s}
+.btn:hover{border-color:var(--gold);color:var(--gold)}
+.btn-gold{background:var(--gold);color:#111;border-color:var(--gold)}.btn-gold:hover{background:#f3c85c;color:#111}
+.btn-green{background:rgba(46,204,113,.16);color:var(--green);border-color:rgba(46,204,113,.4)}
+.btn-red{background:rgba(240,84,84,.16);color:var(--red);border-color:rgba(240,84,84,.4)}
+.btn-blue{background:rgba(76,154,255,.16);color:var(--blue);border-color:rgba(76,154,255,.4)}
+.btn-sm{padding:3px 8px;font-size:11px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--border);text-align:left}
+th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase}
+tr:hover td{background:rgba(255,255,255,.02)}
+.badge{display:inline-block;padding:2px 7px;border-radius:99px;font-size:11px;font-weight:600}
+.b-on{background:rgba(46,204,113,.18);color:var(--green)}
+.b-off{background:rgba(139,155,180,.15);color:var(--muted)}
+.b-gm{background:rgba(232,185,72,.2);color:var(--gold)}
+.b-ban{background:rgba(240,84,84,.2);color:var(--red)}
+.b-blue{background:rgba(76,154,255,.18);color:var(--blue)}
+.b-purp{background:rgba(168,118,255,.18);color:var(--purple)}
+.split{display:grid;grid-template-columns:280px 1fr;gap:14px;align-items:start}
+@media(max-width:920px){.split{grid-template-columns:1fr}.sidebar{width:180px}}
+.plist{max-height:76vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.pitem{padding:9px 10px;border-radius:7px;border:1px solid var(--border);background:var(--bg);cursor:pointer;transition:.15s}
+.pitem:hover,.pitem.active{border-color:var(--gold);background:var(--panel2)}
+.subtabs{display:flex;gap:6px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:14px;flex-wrap:wrap}
+.subtabs button{background:var(--bg);border:1px solid var(--border);color:var(--muted);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600}
+.subtabs button.active{background:var(--gold);color:#111;border-color:var(--gold)}
+.subtab{display:none}.subtab.active{display:block}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px}
+.field{display:flex;flex-direction:column;gap:3px}
+.field label{font-size:11px;color:var(--muted)}
+.field input,.field select{width:100%}
+.item-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px}
+.item-card{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:9px 10px;display:flex;flex-direction:column;gap:5px}
+.item-card.empty{opacity:.45;border-style:dashed}
+.item-name{font-weight:600;color:var(--text)}
+.q1{color:#e6edf7}.q2{color:#4cc38a}.q3{color:#4c9aff}.q4{color:#b78aff}.q5{color:#f5a623}.q6{color:#ff6b6b}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11.5px}
+.search-box{position:relative}
+.search-results{position:absolute;top:100%;left:0;right:0;max-height:220px;overflow:auto;background:var(--panel2);border:1px solid var(--gold);border-radius:6px;z-index:40;display:none}
+.search-results div{padding:6px 9px;cursor:pointer;border-bottom:1px solid var(--border);font-size:12px}
+.search-results div:hover{background:rgba(232,185,72,.15)}
+.toast{position:fixed;right:20px;bottom:20px;background:var(--panel2);border:1px solid var(--gold);color:var(--text);padding:10px 16px;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);display:none;z-index:100;max-width:440px;white-space:pre-wrap}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:90}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px;width:460px;max-width:94vw;max-height:90vh;overflow:auto}
+.log-box{background:#070a10;border:1px solid var(--border);border-radius:8px;padding:10px;height:68vh;overflow:auto;font-family:Consolas,monospace;font-size:12px;line-height:1.5}
+.log-INFO{color:#cfe2ff}.log-WARNING{color:var(--gold)}.log-ERROR,.log-CRITICAL{color:var(--red)}.log-DEBUG{color:var(--muted)}
+</style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">
+    <h1>BOI Control Panel</h1>
+    <small id="srvAddr">Connecting...</small>
+  </div>
+  <nav class="nav">
+    <button class="active" data-tab="dash">Dashboard <span class="badge b-on" id="navOnline">0</span></button>
+    <button data-tab="players">Players &amp; Inventory <span class="badge b-off" id="navRoles">0</span></button>
+    <button data-tab="events">Events &amp; World</button>
+    <button data-tab="accounts">Accounts &amp; Guilds</button>
+    <button data-tab="settings">Server Settings</button>
+    <button data-tab="logs">Live Logs</button>
+  </nav>
+  <div class="sidebar-foot">
+    <div>Uptime: <span id="uptimeText" class="mono">0s</span></div>
+    <div style="margin-top:6px"><button class="btn btn-sm btn-gold" style="width:100%" onclick="saveAll()">Save World Now</button></div>
+  </div>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <div class="topbar-title"><span class="status-dot"></span><span id="topTitle">Dashboard</span></div>
+    <div class="row">
+      <button class="btn btn-sm" onclick="refreshAll()">Refresh</button>
+    </div>
+  </header>
+
+  <main class="content">
+    <!-- DASHBOARD -->
+    <section id="tab-dash" class="tab active">
+      <div class="grid g4" id="statCards"></div>
+      <div class="grid g2" style="margin-top:14px">
+        <div class="card">
+          <h2>World Broadcast Announcement</h2>
+          <div class="row">
+            <input id="dashAnnounce" placeholder="Send a server-wide announcement to all online players..." style="flex:1">
+            <button class="btn btn-gold" onclick="sendAnnounce('dashAnnounce')">Broadcast</button>
+          </div>
+          <h3 style="margin-top:16px">Active Rates &amp; Rules</h3>
+          <div id="dashRates" class="row"></div>
+        </div>
+        <div class="card">
+          <h2>Live Events Snapshot</h2>
+          <div id="dashEvents" class="col"></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h2>Online Players</h2>
+        <table>
+          <thead><tr><th>ID</th><th>Name</th><th>Class</th><th>Level</th><th>Map</th><th>Power</th><th>Coins</th><th>ZEN</th><th></th></tr></thead>
+          <tbody id="dashOnlineTbl"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PLAYERS & INVENTORY -->
+    <section id="tab-players" class="tab">
+      <div class="split">
+        <div class="card">
+          <h2>Characters <button class="btn btn-sm" onclick="loadPlayers()">Reload</button></h2>
+          <input id="playerFilter" placeholder="Filter by name, account, ID..." style="width:100%" oninput="renderPlayerList()">
+          <div class="plist" id="playerList"></div>
+        </div>
+        <div id="playerDetailWrap" class="card">
+          <div style="color:var(--muted);padding:30px;text-align:center">Select any online or offline player on the left to inspect and edit their stats, currencies, inventory, equipment, pets, skills, and more.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EVENTS & WORLD -->
+    <section id="tab-events" class="tab">
+      <div class="grid g2">
+        <div class="card">
+          <h2>World Events (Loki, Nexus, Feast, Bounty, Ruins, Probe)</h2>
+          <div id="worldEventsList" class="col"></div>
+        </div>
+        <div class="card">
+          <h2>PvP, Wars &amp; Trivia Quiz</h2>
+          <div class="col">
+            <div class="row">
+              <button class="btn btn-gold" onclick="triggerEvent({type:'quiz',wait:15,count:15})">Start BOI Trivia Quiz</button>
+              <button class="btn btn-blue" onclick="triggerEvent({type:'arena'})">Force Start Champion Arena</button>
+              <button class="btn btn-blue" onclick="triggerEvent({type:'warsoul'})">Force Start Warsoul Arena</button>
+            </div>
+            <div class="row">
+              <button class="btn btn-green" onclick="triggerEvent({type:'fort'})">Start Fort Glacier War</button>
+              <button class="btn btn-red" onclick="triggerEvent({type:'fort',stop:true})">End Fort Glacier War</button>
+            </div>
+            <div class="row">
+              <span style="color:var(--muted)">Territory War Phase:</span>
+              <select id="warPhase">
+                <option value="idle">idle</option><option value="declare">declare</option><option value="prepare">prepare</option>
+                <option value="fight" selected>fight</option><option value="forage">forage</option><option value="auto">auto</option>
+              </select>
+              <button class="btn btn-gold" onclick="triggerEvent({type:'war',phase:g('warPhase').value})">Apply Phase</button>
+            </div>
+            <div class="row" style="margin-top:6px">
+              <input id="evAnnounce" placeholder="World announcement..." style="flex:1">
+              <button class="btn btn-gold" onclick="sendAnnounce('evAnnounce')">Announce</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid g2" style="margin-top:14px">
+        <div class="card">
+          <h2>Monster &amp; Boss Spawner</h2>
+          <div class="col">
+            <div class="search-box">
+              <input id="mobSearch" placeholder="Search monster/boss by name or ID..." style="width:100%" oninput="catalogSearch('monster','mobSearch','mobResults','spawnMobId')">
+              <div id="mobResults" class="search-results"></div>
+            </div>
+            <div class="row">
+              <div class="field"><label>Monster ID</label><input id="spawnMobId" type="number" value="32432"></div>
+              <div class="field"><label>Count</label><input id="spawnMobCount" type="number" value="1" min="1" max="20"></div>
+              <div class="field"><label>Near Online Player</label><select id="spawnPlayer"></select></div>
+            </div>
+            <div class="row">
+              <div class="field"><label>Or Map ID</label><input id="spawnMap" type="number" value="475"></div>
+              <div class="field"><label>X</label><input id="spawnX" type="number" value="175"></div>
+              <div class="field"><label>Y</label><input id="spawnY" type="number" value="155"></div>
+              <button class="btn btn-gold" style="margin-top:14px" onclick="spawnMob()">Spawn Monster</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Open Dungeon Instance for Player</h2>
+          <div class="col">
+            <div class="row">
+              <div class="field" style="flex:1"><label>Online Player</label><select id="dungPlayer"></select></div>
+              <div class="field" style="flex:1"><label>Dungeon</label><select id="dungKey"></select></div>
+              <div class="field"><label>Mode / Floor</label><input id="dungMode" placeholder="Optional / floor" style="width:120px"></div>
+            </div>
+            <div><button class="btn btn-gold" onclick="launchDungeon()">Teleport Into Dungeon</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACCOUNTS, GUILDS & AUCTIONS -->
+    <section id="tab-accounts" class="tab">
+      <div class="grid g2">
+        <div class="card">
+          <h2>Accounts</h2>
+          <div class="row" style="margin-bottom:10px">
+            <input id="newAccName" placeholder="Username" style="width:130px">
+            <input id="newAccPass" placeholder="Password (optional)" type="password" style="width:140px">
+            <label><input id="newAccGm" type="checkbox"> GM</label>
+            <button class="btn btn-gold" onclick="createAccount()">Create Account</button>
+          </div>
+          <table>
+            <thead><tr><th>ID</th><th>Account</th><th>Chars</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="accountsTbl"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h2>Guilds</h2>
+          <table>
+            <thead><tr><th>ID</th><th>Name</th><th>Lv</th><th>Fund</th><th>EXP</th><th>Members</th><th></th></tr></thead>
+            <tbody id="guildsTbl"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h2>Auction House Lots</h2>
+        <table>
+          <thead><tr><th>Lot #</th><th>Item / Listing</th><th>Seller</th><th>ZEN Price</th><th>State</th><th></th></tr></thead>
+          <tbody id="auctionsTbl"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SERVER SETTINGS -->
+    <section id="tab-settings" class="tab">
+      <div class="card" style="max-width:760px">
+        <h2>Live Server Settings (Applies Immediately &amp; Persists to config.json)</h2>
+        <div class="fgrid">
+          <div class="field"><label>EXP Rate (x)</label><input id="set_exp_rate" type="number" step="0.5" min="0.1"></div>
+          <div class="field"><label>Coin Drop Rate (x)</label><input id="set_coin_rate" type="number" step="0.5" min="0.1"></div>
+          <div class="field"><label>Item Drop Rate (x)</label><input id="set_drop_rate" type="number" step="0.5" min="0"></div>
+          <div class="field"><label>Pet EXP Rate (x)</label><input id="set_pet_exp_rate" type="number" step="0.5" min="0.1"></div>
+          <div class="field"><label>Max Online Players</label><input id="set_max_players" type="number" min="1" max="5000"></div>
+          <div class="field"><label>Open-World PvP / PK</label><select id="set_pvp_enabled"><option value="true">Enabled</option><option value="false">Disabled</option></select></div>
+          <div class="field"><label>Open Login (Auto-Create)</label><select id="set_open_login"><option value="true">Enabled</option><option value="false">Disabled</option></select></div>
+        </div>
+        <div class="field" style="margin-top:12px">
+          <label>Welcome Message of the Day (MOTD shown to players on login)</label>
+          <input id="set_motd" placeholder="Welcome to Battle of the Immortals!" style="width:100%">
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn btn-gold" onclick="saveSettings()">Save &amp; Apply Live Settings</button>
+          <span id="setBindInfo" class="mono" style="color:var(--muted)"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE LOGS -->
+    <section id="tab-logs" class="tab">
+      <div class="card">
+        <h2>Live Server Console Logs <div class="row"><input id="logFilter" placeholder="Filter..." oninput="renderLogs()"><button class="btn btn-sm" onclick="loadLogs()">Refresh</button></div></h2>
+        <div id="logBox" class="log-box"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ITEM EDITOR MODAL -->
+<div id="itemModal" class="modal-bg" onclick="if(event.target===this)closeModal('itemModal')">
+  <div class="modal">
+    <h2 style="margin:0 0 12px;color:var(--gold)" id="imTitle">Edit Item</h2>
+    <div class="fgrid">
+      <div class="field"><label>Count</label><input id="imCount" type="number" min="1"></div>
+      <div class="field"><label>Fortify (+0..20)</label><input id="imFortify" type="number" min="0" max="20"></div>
+      <div class="field"><label>Awakening (up 0..15)</label><input id="imUp" type="number" min="0" max="15"></div>
+      <div class="field"><label>Charm / Carving ID</label><input id="imCharm" type="number" min="0"></div>
+      <div class="field"><label>Gem 1 ID</label><input id="imG0" type="number" min="0"></div>
+      <div class="field"><label>Gem 2 ID</label><input id="imG1" type="number" min="0"></div>
+      <div class="field"><label>Gem 3 ID</label><input id="imG2" type="number" min="0"></div>
+      <div class="field"><label>Gem 4 ID</label><input id="imG3" type="number" min="0"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label><input id="imBound" type="checkbox"> Bound</label>
+      <label><input id="imSealed" type="checkbox"> Sealed</label>
+      <label><input id="imBless" type="checkbox"> Blessed</label>
+      <label><input id="imGlow" type="checkbox"> Glow</label>
+    </div>
+    <div class="row" style="margin-top:16px;justify-content:flex-end">
+      <button class="btn" onclick="closeModal('itemModal')">Cancel</button>
+      <button class="btn btn-gold" onclick="submitItemEdit()">Save Item</button>
+    </div>
+  </div>
+</div>
+
+<!-- AUTH MODAL -->
+<div id="authModal" class="modal-bg">
+  <div class="modal" style="width:340px">
+    <h2 style="margin:0 0 10px;color:var(--gold)">Admin Authentication</h2>
+    <p style="color:var(--muted);margin:0 0 12px">Enter the configured `web_password` / admin token to access the Control Panel.</p>
+    <input id="authTokenInput" type="password" placeholder="Admin password or token" style="width:100%" onkeydown="if(event.key==='Enter')submitAuth()">
+    <div class="row" style="margin-top:12px;justify-content:flex-end">
+      <button class="btn btn-gold" onclick="submitAuth()">Sign In</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const g = id => document.getElementById(id);
+let TOKEN = sessionStorage.getItem('boi_admin_token') || '';
+let OVERVIEW = null, PLAYERS = [], CUR_PLAYER = null, CUR_SUBTAB = 'stats', CUR_BAG = '0', EDIT_ITEM_CTX = null, LOGS = [];
+
+function toast(msg, err=false){
+  const el = g('toast');
+  el.textContent = msg;
+  el.style.borderColor = err ? 'var(--red)' : 'var(--gold)';
+  el.style.display = 'block';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.style.display = 'none', 4000);
+}
+
+async function api(path, body=null){
+  const opts = {method: body ? 'POST' : 'GET', headers: {'Content-Type':'application/json'}};
+  if(TOKEN) opts.headers['X-Admin-Token'] = TOKEN;
+  if(body) opts.body = JSON.stringify(body);
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({error:'Invalid response'}));
+  if(res.status === 401){ g('authModal').style.display='flex'; throw new Error('Authentication required'); }
+  if(!res.ok) { toast(data.error || ('HTTP ' + res.status), true); throw new Error(data.error || res.status); }
+  return data;
+}
+
+async function submitAuth(){
+  TOKEN = g('authTokenInput').value.trim();
+  sessionStorage.setItem('boi_admin_token', TOKEN);
+  const chk = await fetch('/api/auth/check', {headers:{'X-Admin-Token':TOKEN}}).then(r=>r.json());
+  if(chk.ok){ g('authModal').style.display='none'; refreshAll(); }
+  else toast('Invalid password / token', true);
+}
+
+document.querySelectorAll('.nav button').forEach(btn => btn.onclick = () => {
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  g('tab-' + btn.dataset.tab).classList.add('active');
+  g('topTitle').textContent = btn.textContent.replace(/\d+$/,'').trim();
+  if(btn.dataset.tab === 'players') loadPlayers();
+  if(btn.dataset.tab === 'events') loadEvents();
+  if(btn.dataset.tab === 'accounts') loadAccountsGuilds();
+  if(btn.dataset.tab === 'settings') loadSettings();
+  if(btn.dataset.tab === 'logs') loadLogs();
+});
+
+function fmtTime(sec){
+  const h=Math.floor(sec/3600), m=Math.floor((sec%3600)/60), s=sec%60;
+  return (h?h+'h ':'') + (m?m+'m ':'') + s + 's';
+}
+function esc(s){ return String(s??'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+async function loadOverview(){
+  const d = OVERVIEW = await api('/api/overview');
+  g('navOnline').textContent = d.online_count;
+  g('navRoles').textContent = d.role_count;
+  g('uptimeText').textContent = fmtTime(d.uptime);
+  g('srvAddr').textContent = `${d.settings.host}:${d.settings.ports[0]} | Web :${d.settings.web_port}`;
+  g('statCards').innerHTML = [
+    ['Online Players', `${d.online_count} / ${d.max_players}`, 'var(--green)'],
+    ['Total Characters', d.role_count, 'var(--blue)'],
+    ['Accounts / Guilds', `${d.account_count} / ${d.guild_count}`, 'var(--gold)'],
+    ['Active Maps / Inst', `${d.map_count} / ${d.instance_count}`, 'var(--cyan)'],
+    ['Marketplace Offers', d.mall_offers, 'var(--purple)'],
+    ['Active Auctions', d.auction_count, 'var(--text)'],
+  ].map(([l,v,c]) => `<div class="card"><div class="stat-lbl">${l}</div><div class="stat-val" style="color:${c}">${v}</div></div>`).join('');
+
+  const s = d.settings;
+  g('dashRates').innerHTML = [
+    `EXP <b>${s.exp_rate}x</b>`, `Coins <b>${s.coin_rate}x</b>`, `Drops <b>${s.drop_rate}x</b>`, `Pet EXP <b>${s.pet_exp_rate}x</b>`,
+    `PvP <b style="color:${s.pvp_enabled?'var(--green)':'var(--red)'}">${s.pvp_enabled?'ON':'OFF'}</b>`,
+    `Open Login <b>${s.open_login?'ON':'OFF'}</b>`,
+  ].map(x=>`<span class="badge b-off" style="font-size:12px;padding:5px 10px">${x}</span>`).join('');
+
+  const ev = d.world_events;
+  const runKeys = Object.keys(ev.running_world);
+  g('dashEvents').innerHTML = `
+    <div>Running World Events: ${runKeys.length ? runKeys.map(k=>`<span class="badge b-on">${esc(ev.running_world[k].name)}</span>`).join(' ') : '<span style="color:var(--muted)">None</span>'}</div>
+    <div>Fort Glacier War: <span class="badge ${ev.fort_active?'b-on':'b-off'}">${ev.fort_active?'ACTIVE':'Idle'}</span> &nbsp; Trivia Quiz: <span class="badge ${ev.quiz_active?'b-on':'b-off'}">${ev.quiz_active?'ACTIVE':'Idle'}</span></div>
+    <div>Arena Queue: <b>${ev.arena_queue}</b> &nbsp;|&nbsp; Warsoul Queue: <b>${ev.warsoul_queue}</b> &nbsp;|&nbsp; Active Dungeons: <b>${ev.dungeons.length}</b></div>
+  `;
+
+  g('dashOnlineTbl').innerHTML = d.online_players.length ? d.online_players.map(p=>`
+    <tr>
+      <td class="mono">${p.id}</td>
+      <td><b>${esc(p.name)}</b> ${p.gm?'<span class="badge b-gm">GM</span>':''}</td>
+      <td>${esc(p.class)}</td>
+      <td>LV${p.level}${p.field_level?` <span class="badge b-purp">Ex${p.field_level}</span>`:''}</td>
+      <td>${esc(p.map_name)} <span class="mono" style="color:var(--muted)">(${p.map_id})</span></td>
+      <td class="mono">${p.power.toLocaleString()}</td>
+      <td class="mono">${p.coins.toLocaleString()}</td>
+      <td class="mono">${p.zen.toLocaleString()}</td>
+      <td><button class="btn btn-sm btn-gold" onclick="openPlayerTab(${p.id})">Inspect / Edit</button></td>
+    </tr>
+  `).join('') : `<tr><td colspan="9" style="color:var(--muted);text-align:center;padding:18px">No players currently online. Open "Players & Inventory" to inspect offline characters.</td></tr>`;
+}
+
+function openPlayerTab(id){
+  document.querySelector('.nav button[data-tab="players"]').click();
+  selectPlayer(id);
+}
+
+async function loadPlayers(){
+  const d = await api('/api/players');
+  PLAYERS = d.players;
+  renderPlayerList();
+  if(CUR_PLAYER) selectPlayer(CUR_PLAYER.id);
+}
+
+function renderPlayerList(){
+  const q = (g('playerFilter').value||'').toLowerCase();
+  const rows = PLAYERS.filter(p => !q || p.name.toLowerCase().includes(q) || p.account.toLowerCase().includes(q) || String(p.id).includes(q));
+  g('playerList').innerHTML = rows.length ? rows.map(p=>`
+    <div class="pitem ${CUR_PLAYER && CUR_PLAYER.id===p.id?'active':''}" onclick="selectPlayer(${p.id})">
+      <div class="row" style="justify-content:space-between">
+        <b>${esc(p.name)}</b>
+        <span class="badge ${p.online?'b-on':'b-off'}">${p.online?'ONLINE':'Offline'}</span>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);margin-top:3px">
+        LV${p.level} ${esc(p.class)} ${p.gm?'<span class="badge b-gm">GM</span>':''} ${p.banned?'<span class="badge b-ban">BAN</span>':''}
+        <br>Acct: ${esc(p.account)} &bull; ID ${p.id}
+      </div>
+    </div>
+  `).join('') : '<div style="color:var(--muted);padding:12px">No characters found.</div>';
+}
+
+async function selectPlayer(id){
+  CUR_PLAYER = await api(`/api/players/${id}`);
+  renderPlayerList();
+  renderPlayerDetail();
+}
+
+function renderPlayerDetail(){
+  const p = CUR_PLAYER;
+  if(!p) return;
+  const kitsOpts = OVERVIEW ? Object.entries(OVERVIEW.kits).map(([k,v])=>`<option value="${k}">${k} — ${esc(v)}</option>`).join('') : '';
+  const placeOpts = OVERVIEW ? Object.entries(OVERVIEW.places).map(([k,v])=>`<option value="${k}">${esc(v.name)} (${v.map})</option>`).join('') : '';
+  g('playerDetailWrap').innerHTML = `
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <div>
+        <span style="font-size:17px;font-weight:700;color:var(--gold)">${esc(p.name)}</span>
+        <span class="badge ${p.online?'b-on':'b-off'}">${p.online?'ONLINE':'OFFLINE'}</span>
+        ${p.gm?'<span class="badge b-gm">GM</span>':''}
+        <span class="mono" style="color:var(--muted);margin-left:6px">ID ${p.id} &bull; Acct: ${esc(p.account)} &bull; Power: ${p.power.toLocaleString()} &bull; Map: ${esc(p.map_name)} (${p.map_id} @ ${p.x},${p.y})</span>
+      </div>
+      <div class="row">
+        ${p.online ? `<button class="btn btn-sm btn-green" onclick="pAction('heal')">Heal / Revive</button>
+        <button class="btn btn-sm btn-blue" onclick="pAction('nocd')">Clear CDs</button>
+        <button class="btn btn-sm btn-red" onclick="pAction('kick')">Kick</button>` : ''}
+        <button class="btn btn-sm" onclick="selectPlayer(${p.id})">Reload</button>
+      </div>
+    </div>
+
+    <div class="subtabs">
+      ${[['stats','Stats & Currencies'],['inv','Inventory & Equipment'],['pets','Pets ('+p.pets.length+')'],['actions','Actions, Kits & Mail'],['info','Skills, Buffs & Quests']].map(([k,l])=>
+        `<button class="${CUR_SUBTAB===k?'active':''}" onclick="CUR_SUBTAB='${k}';renderPlayerDetail()">${l}</button>`).join('')}
+    </div>
+
+    <!-- STATS & CURRENCIES -->
+    <div class="subtab ${CUR_SUBTAB==='stats'?'active':''}">
+      <h3>Character Core &amp; Flags</h3>
+      <div class="fgrid">
+        <div class="field"><label>Level (1-200)</label><input id="pe_level" type="number" value="${p.level}"></div>
+        <div class="field"><label>Class</label><select id="pe_profession">
+          ${[[1,'1 Berzerker'],[2,'2 Champion'],[3,'3 Slayer'],[4,'4 Magus'],[5,'5 Heretic'],[6,'6 Summoner']].map(([id,nm])=>`<option value="${id}" ${p.profession===id?'selected':''}>${nm}</option>`).join('')}
+        </select></div>
+        <div class="field"><label>Sex</label><select id="pe_sex"><option value="0" ${p.sex===0?'selected':''}>Male</option><option value="1" ${p.sex===1?'selected':''}>Female</option></select></div>
+        <div class="field"><label>GM Privileges</label><select id="pe_gm"><option value="false" ${!p.gm?'selected':''}>Normal</option><option value="true" ${p.gm?'selected':''}>GM Admin</option></select></div>
+        <div class="field"><label>Free Stat Points</label><input id="pe_free_points" type="number" value="${p.free_points}"></div>
+        <div class="field"><label>EXP</label><input id="pe_exp" type="number" value="${p.exp}"></div>
+        <div class="field"><label>PK Infamy</label><input id="pe_pk_value" type="number" value="${p.pk_value}"></div>
+        <div class="field"><label>God Mode</label><select id="pe_god_mode"><option value="false" ${!p.god_mode?'selected':''}>OFF</option><option value="true" ${p.god_mode?'selected':''}>ON</option></select></div>
+        <div class="field"><label>GM Speed Bonus %</label><input id="pe_speed_bonus" type="number" value="${p.speed_bonus}"></div>
+        <div class="field"><label>Energy (max 6000)</label><input id="pe_energy" type="number" value="${p.energy}"></div>
+        <div class="field"><label>HP / ${p.max_hp}</label><input id="pe_hp" type="number" value="${p.hp}"></div>
+        <div class="field"><label>MP / ${p.max_mp}</label><input id="pe_mp" type="number" value="${p.mp}"></div>
+      </div>
+
+      <h3 style="margin-top:16px">Currencies &amp; Endgame Progression</h3>
+      <div class="fgrid">
+        <div class="field"><label>Coins</label><input id="pe_coins" type="number" value="${p.currencies.coins}"></div>
+        <div class="field"><label>Bound Coins</label><input id="pe_bound_coins" type="number" value="${p.currencies.bound_coins}"></div>
+        <div class="field"><label>ZEN (Premium)</label><input id="pe_zen" type="number" value="${p.currencies.zen}"></div>
+        <div class="field"><label>Salary</label><input id="pe_salary" type="number" value="${p.currencies.salary}"></div>
+        <div class="field"><label>Credit</label><input id="pe_credit" type="number" value="${p.currencies.credit}"></div>
+        <div class="field"><label>Bonus</label><input id="pe_bonus" type="number" value="${p.currencies.bonus}"></div>
+        <div class="field"><label>Perfect Coupons</label><input id="pe_coupons" type="number" value="${p.currencies.coupons}"></div>
+        <div class="field"><label>Battle Coins</label><input id="pe_battle_coins" type="number" value="${p.currencies.battle_coins}"></div>
+        <div class="field"><label>Battle ZEN</label><input id="pe_battle_zen" type="number" value="${p.currencies.battle_zen}"></div>
+        <div class="field"><label>Voyage</label><input id="pe_voyage" type="number" value="${p.currencies.voyage}"></div>
+        <div class="field"><label>Exalted Level</label><input id="pe_field_level" type="number" value="${p.currencies.field_level}"></div>
+        <div class="field"><label>Exaltation EXP</label><input id="pe_field_exp" type="number" value="${p.currencies.field_exp}"></div>
+        <div class="field"><label>Exalted Skill Pts</label><input id="pe_field_points" type="number" value="${p.currencies.field_points}"></div>
+        <div class="field"><label>Deity Rank</label><input id="pe_deity_rank" type="number" value="${p.currencies.deity_rank}"></div>
+        <div class="field"><label>Deity Points</label><input id="pe_deity" type="number" value="${p.currencies.deity}"></div>
+      </div>
+
+      <div class="row" style="margin-top:14px">
+        <button class="btn btn-gold" onclick="savePlayerEdits()">Save All Player Changes</button>
+        <span class="mono" style="color:var(--muted)">STR ${p.stats.str} | VIT ${p.stats.vit} | DEX ${p.stats.dex} | INT ${p.stats.int} | SPI ${p.stats.spi} | ATK ${p.stats.atk_min}-${p.stats.atk_max} | MATK ${p.stats.magic_atk} | DEF ${p.stats.def} | MDEF ${p.stats.magic_def} | CRIT ${p.stats.crit}%</span>
+      </div>
+    </div>
+
+    <!-- INVENTORY & EQUIPMENT -->
+    <div class="subtab ${CUR_SUBTAB==='inv'?'active':''}">
+      <div class="card" style="background:var(--bg);margin-bottom:14px">
+        <h3>Add Item to Inventory <button class="btn btn-sm" onclick="pAction('expand_bags')">Expand All Bags to 70</button></h3>
+        <div class="row">
+          <div class="search-box" style="flex:1;min-width:220px">
+            <input id="addItemSearch" placeholder="Search any item by name or ID..." style="width:100%" oninput="catalogSearch('item','addItemSearch','addItemRes','addItemId')">
+            <div id="addItemRes" class="search-results"></div>
+          </div>
+          <input id="addItemId" type="number" placeholder="Item ID" style="width:95px">
+          <input id="addItemCnt" type="number" value="1" min="1" max="999" title="Count" style="width:70px">
+          <input id="addItemFort" type="number" value="0" min="0" max="20" title="Fortify" style="width:65px" placeholder="+0">
+          <label><input id="addItemBound" type="checkbox"> Bound</label>
+          <label><input id="addItemSealed" type="checkbox"> Sealed</label>
+          <button class="btn btn-gold" onclick="addItem()">Add Item</button>
+        </div>
+      </div>
+
+      <h3>Worn Equipment (26 Slots)</h3>
+      <div class="item-grid" style="margin-bottom:16px">
+        ${p.equipment.filter(e=>!e.empty).map(it=>itemCardHtml(it, true)).join('') || '<div style="color:var(--muted)">No items currently equipped.</div>'}
+      </div>
+
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <h3 style="margin:0">Bags (Sizes: ${p.bag_sizes.join(' / ')})</h3>
+        <div class="row">
+          ${[['0','Common'],['1','Material'],['2','Storage'],['3','Quest']].map(([b,nm])=>
+            `<button class="btn btn-sm ${CUR_BAG===b?'btn-gold':''}" onclick="CUR_BAG='${b}';renderPlayerDetail()">${nm} (${(p.bags[b]||[]).length}/${p.bag_sizes[Number(b)]})</button>`).join('')}
+        </div>
+      </div>
+      <div class="item-grid">
+        ${(p.bags[CUR_BAG]||[]).map(it=>itemCardHtml(it, false)).join('') || '<div style="color:var(--muted)">This bag tab is empty.</div>'}
+      </div>
+    </div>
+
+    <!-- PETS -->
+    <div class="subtab ${CUR_SUBTAB==='pets'?'active':''}">
+      <div class="card" style="background:var(--bg);margin-bottom:14px">
+        <h3>Grant New Pet</h3>
+        <div class="row">
+          <div class="search-box" style="flex:1;min-width:200px">
+            <input id="petSearch" placeholder="Search pet by name or ID..." style="width:100%" oninput="catalogSearch('pet','petSearch','petRes','newPetName')">
+            <div id="petRes" class="search-results"></div>
+          </div>
+          <input id="newPetName" value="Anubis" placeholder="Pet name or ID" style="width:140px">
+          <input id="newPetLv" type="number" value="${p.level}" title="Level" style="width:70px">
+          <select id="newPetQual"><option value="4" selected>Perfect (4)</option><option value="3">Superb (3)</option><option value="2">Amazing (2)</option><option value="1">Great (1)</option><option value="0">Common (0)</option></select>
+          <button class="btn btn-gold" onclick="givePet()">Grant Pet</button>
+        </div>
+      </div>
+      <div class="grid g2">
+        ${p.pets.map(pt=>`
+          <div class="card" style="background:var(--bg)">
+            <div class="row" style="justify-content:space-between;margin-bottom:8px">
+              <b>${esc(pt.name)} <span style="color:var(--muted)">(${esc(pt.kind_name)})</span></b>
+              <div>${pt.summoned?'<span class="badge b-on">SUMMONED</span>':''} <span class="badge b-purp">${pt.quality_name}</span></div>
+            </div>
+            <div class="fgrid">
+              <div class="field"><label>Name</label><input id="pt_n_${pt.guid}" value="${esc(pt.name)}"></div>
+              <div class="field"><label>Level</label><input id="pt_lv_${pt.guid}" type="number" value="${pt.level}"></div>
+              <div class="field"><label>Quality (0-4)</label><input id="pt_q_${pt.guid}" type="number" value="${pt.quality}" min="0" max="4"></div>
+              <div class="field"><label>Growth</label><input id="pt_g_${pt.guid}" type="number" value="${pt.growth}"></div>
+              <div class="field"><label>Fortify (0-15)</label><input id="pt_f_${pt.guid}" type="number" value="${pt.fortify}" min="0" max="15"></div>
+              <div class="field"><label>Loyalty (0-100)</label><input id="pt_l_${pt.guid}" type="number" value="${pt.loyal}" min="0" max="100"></div>
+              <div class="field"><label>Exalted Lv</label><input id="pt_ex_${pt.guid}" type="number" value="${pt.field}" min="0" max="50"></div>
+              <div class="field"><label>Boost</label><input id="pt_b_${pt.guid}" type="number" value="${pt.boost}" min="0" max="15"></div>
+            </div>
+            <div class="mono" style="color:var(--muted);margin:8px 0">HP: ${pt.hp}/${pt.max_hp} | Skills: ${pt.skills.filter(Boolean).join(', ')||'none'} | Gear+10 Skills: ${pt.gear_skills.join(', ')||'none'}</div>
+            <div class="row">
+              <button class="btn btn-sm btn-gold" onclick="savePet('${pt.guid}')">Save Pet</button>
+              <button class="btn btn-sm btn-red" onclick="deletePet('${pt.guid}')">Delete Pet</button>
+            </div>
+          </div>
+        `).join('') || '<div style="color:var(--muted)">No pets owned.</div>'}
+      </div>
+    </div>
+
+    <!-- ACTIONS, KITS & MAIL -->
+    <div class="subtab ${CUR_SUBTAB==='actions'?'active':''}">
+      <div class="grid g2">
+        <div class="card" style="background:var(--bg)">
+          <h3>Apply GM Testing Kit (19 Kits)</h3>
+          <div class="row">
+            <select id="actKit" style="flex:1">${kitsOpts}</select>
+            <button class="btn btn-gold" onclick="pAction('kit',{kit:g('actKit').value})">Give Kit</button>
+          </div>
+          <h3 style="margin-top:14px">One-Click Unlocks</h3>
+          <div class="row">
+            <button class="btn btn-blue" onclick="pAction('learn_skills',{exalted:false})">Learn Class Skills</button>
+            <button class="btn btn-blue" onclick="pAction('learn_skills',{exalted:true})">Learn + Exalted Skills</button>
+            <button class="btn btn-gold" onclick="pAction('grant_noble',{days:30})">Platinum Noble (30d)</button>
+            <button class="btn btn-green" onclick="pAction('mount',{mount_id:'all'})">Unlock 25 Mounts</button>
+            <button class="btn" onclick="pAction('expand_bags')">Expand Bags (70)</button>
+            <button class="btn btn-red" onclick="pAction('unbuff')">Clear All Buffs</button>
+          </div>
+          <h3 style="margin-top:14px">Run Any GM Command as Player</h3>
+          <div class="row">
+            <input id="actGmCmd" placeholder="e.g. cosmos 15 30 | dungeon specter | card all | verify" style="flex:1">
+            <button class="btn btn-gold" onclick="pAction('gm_cmd',{cmd:g('actGmCmd').value})">Run</button>
+          </div>
+        </div>
+
+        <div class="card" style="background:var(--bg)">
+          <h3>Teleport Player</h3>
+          <div class="row" style="margin-bottom:8px">
+            <select id="tpPlace" style="flex:1">${placeOpts}</select>
+            <button class="btn btn-gold" onclick="pAction('teleport',{place:g('tpPlace').value})">Go Preset</button>
+          </div>
+          <div class="row">
+            <input id="tpMap" type="number" value="${p.map_id}" placeholder="Map ID" style="width:85px">
+            <input id="tpX" type="number" value="${p.x}" placeholder="X" style="width:75px">
+            <input id="tpY" type="number" value="${p.y}" placeholder="Y" style="width:75px">
+            <button class="btn btn-blue" onclick="pAction('teleport',{map_id:g('tpMap').value,x:g('tpX').value,y:g('tpY').value})">Teleport Coords</button>
+          </div>
+
+          <h3 style="margin-top:14px">Send Mail (Works Offline Too!)</h3>
+          <div class="col">
+            <div class="row">
+              <input id="mailTitle" value="Admin Gift" placeholder="Title" style="flex:1">
+              <input id="mailCoins" type="number" value="0" placeholder="Coins" style="width:100px">
+              <input id="mailZen" type="number" value="0" placeholder="ZEN" style="width:90px">
+            </div>
+            <div class="row">
+              <input id="mailItem" type="number" placeholder="Attach Item ID (opt)" style="width:155px">
+              <input id="mailCnt" type="number" value="1" min="1" style="width:65px">
+              <input id="mailBody" value="Enjoy your gift!" placeholder="Body" style="flex:1">
+              <button class="btn btn-gold" onclick="sendPlayerMail()">Send Mail</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SKILLS, BUFFS & QUESTS -->
+    <div class="subtab ${CUR_SUBTAB==='info'?'active':''}">
+      <div class="grid g3">
+        <div class="card" style="background:var(--bg)">
+          <h3>Learned Skills (${p.skills.length})</h3>
+          <div style="max-height:300px;overflow:auto">
+            ${p.skills.map(s=>`<div class="mono">${s.id} <b>${esc(s.name)}</b> Lv.${s.level}</div>`).join('')||'<span style="color:var(--muted)">None</span>'}
+          </div>
+        </div>
+        <div class="card" style="background:var(--bg)">
+          <h3>Active Buffs (${p.buffs.length})</h3>
+          <div class="row" style="margin-bottom:8px">
+            <input id="addBuffId" type="number" placeholder="Status ID" style="width:95px">
+            <input id="addBuffSec" type="number" value="60" placeholder="Sec" style="width:65px">
+            <button class="btn btn-sm btn-gold" onclick="pAction('buff',{status_id:g('addBuffId').value,seconds:g('addBuffSec').value})">Apply</button>
+          </div>
+          ${p.buffs.map(b=>`<div class="mono">${b.id} <b>${esc(b.name)}</b> (${b.left}s)</div>`).join('')||'<span style="color:var(--muted)">No active buffs</span>'}
+        </div>
+        <div class="card" style="background:var(--bg)">
+          <h3>Quests, Titles &amp; Mounts</h3>
+          <div class="mono" style="color:var(--muted);margin-bottom:6px">Completed Quests: <b>${p.quests_done_count}</b> | Titles: <b>${p.titles.length}</b> | Mounts: <b>${p.mounts.length}</b> | Emotes: <b>${p.emotes.length}</b></div>
+          <div style="max-height:240px;overflow:auto">
+            ${p.quests.map(q=>`<div class="mono">#${q.id} ${esc(q.name)}</div>`).join('')||'<span style="color:var(--muted)">No active quests</span>'}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function itemCardHtml(it, isEquip){
+  const qcls = 'q' + Math.min(6, Math.max(1, it.quality||1));
+  const loc = isEquip ? `${esc(it.equip_name)} (#${it.equip_slot})` : `Slot ${it.slot}`;
+  const badges = [
+    it.fortify ? `<span class="badge b-gm">+${it.fortify}</span>` : '',
+    it.up ? `<span class="badge b-purp">Awk ${it.up}</span>` : '',
+    it.bound ? `<span class="badge b-off">Bound</span>` : '',
+    it.sealed ? `<span class="badge b-blue">Sealed</span>` : '',
+    it.bless ? `<span class="badge b-on">Blessed</span>` : '',
+    it.glow ? `<span class="badge b-gm">Glow</span>` : '',
+  ].filter(Boolean).join(' ');
+  const gemsTxt = it.gem_names && it.gem_names.some(Boolean) ? `<div style="font-size:11px;color:var(--cyan)">Gems: ${it.gem_names.filter(Boolean).map(esc).join(', ')}</div>` : '';
+  const charmTxt = it.charm_name ? `<div style="font-size:11px;color:var(--purple)">Charm/Carving: ${esc(it.charm_name)} (${it.charm})</div>` : '';
+  const ctx = isEquip ? `{equip_slot:${it.equip_slot}}` : `{bag:${it.bag},slot:${it.slot}}`;
+  return `
+    <div class="item-card">
+      <div class="row" style="justify-content:space-between">
+        <span class="item-name ${qcls}">${esc(it.name)} ${it.count>1?'x'+it.count:''}</span>
+        <span class="mono" style="color:var(--muted)">#${it.id}</span>
+      </div>
+      <div class="mono" style="color:var(--muted);font-size:11px">${loc} ${badges}</div>
+      ${gemsTxt}${charmTxt}
+      <div class="row" style="margin-top:4px">
+        <button class="btn btn-sm" onclick='openItemModal(${JSON.stringify(it)}, ${isEquip})'>Edit</button>
+        ${isEquip ? `<button class="btn btn-sm btn-blue" onclick='invOp("unequip",${ctx})'>Unequip</button>`
+                  : (it.can_equip ? `<button class="btn btn-sm btn-green" onclick='invOp("equip",${ctx})'>Equip</button>` : '')}
+        <button class="btn btn-sm btn-red" onclick='invOp("delete",${ctx})'>Delete</button>
+      </div>
+    </div>`;
+}
+
+function openItemModal(it, isEquip){
+  EDIT_ITEM_CTX = isEquip ? {equip_slot: it.equip_slot} : {bag: it.bag, slot: it.slot};
+  g('imTitle').textContent = `Edit ${it.name} (#${it.id})`;
+  g('imCount').value = it.count || 1;
+  g('imFortify').value = it.fortify || 0;
+  g('imUp').value = it.up || 0;
+  g('imCharm').value = it.charm || 0;
+  const gms = it.gems || [];
+  for(let i=0;i<4;i++) g('imG'+i).value = gms[i] || 0;
+  g('imBound').checked = !!it.bound;
+  g('imSealed').checked = !!it.sealed;
+  g('imBless').checked = !!it.bless;
+  g('imGlow').checked = !!it.glow;
+  g('itemModal').style.display = 'flex';
+}
+function closeModal(id){ g(id).style.display='none'; }
+
+async function submitItemEdit(){
+  const body = {
+    ...EDIT_ITEM_CTX,
+    count: Number(g('imCount').value), fortify: Number(g('imFortify').value), up: Number(g('imUp').value),
+    charm: Number(g('imCharm').value),
+    gems: [0,1,2,3].map(i=>Number(g('imG'+i).value)||0),
+    bound: g('imBound').checked, sealed: g('imSealed').checked, bless: g('imBless').checked, glow: g('imGlow').checked,
+  };
+  const r = await api(`/api/players/${CUR_PLAYER.id}/inventory/edit`, body);
+  CUR_PLAYER = r.player;
+  closeModal('itemModal');
+  renderPlayerDetail();
+  toast(r.message);
+}
+
+async function invOp(op, ctx){
+  const r = await api(`/api/players/${CUR_PLAYER.id}/inventory/${op}`, ctx);
+  CUR_PLAYER = r.player;
+  renderPlayerDetail();
+  toast(r.message);
+}
+
+async function addItem(){
+  const id = Number(g('addItemId').value);
+  if(!id) return toast('Enter or select an Item ID first', true);
+  const r = await api(`/api/players/${CUR_PLAYER.id}/inventory/add`, {
+    item_id: id, count: Number(g('addItemCnt').value)||1, fortify: Number(g('addItemFort').value)||0,
+    bound: g('addItemBound').checked, sealed: g('addItemSealed').checked,
+  });
+  CUR_PLAYER = r.player;
+  renderPlayerDetail();
+  toast(r.message);
+}
+
+async function savePlayerEdits(){
+  const payload = {
+    level: Number(g('pe_level').value), profession: Number(g('pe_profession').value), sex: Number(g('pe_sex').value),
+    gm: g('pe_gm').value === 'true', free_points: Number(g('pe_free_points').value), exp: Number(g('pe_exp').value),
+    pk_value: Number(g('pe_pk_value').value), god_mode: g('pe_god_mode').value === 'true', speed_bonus: Number(g('pe_speed_bonus').value),
+    energy: Number(g('pe_energy').value), hp: Number(g('pe_hp').value), mp: Number(g('pe_mp').value),
+    coins: Number(g('pe_coins').value), bound_coins: Number(g('pe_bound_coins').value), zen: Number(g('pe_zen').value),
+    salary: Number(g('pe_salary').value), credit: Number(g('pe_credit').value), bonus: Number(g('pe_bonus').value),
+    coupons: Number(g('pe_coupons').value), battle_coins: Number(g('pe_battle_coins').value), battle_zen: Number(g('pe_battle_zen').value),
+    voyage: Number(g('pe_voyage').value), field_level: Number(g('pe_field_level').value), field_exp: Number(g('pe_field_exp').value),
+    field_points: Number(g('pe_field_points').value), deity_rank: Number(g('pe_deity_rank').value), deity: Number(g('pe_deity').value),
+  };
+  const r = await api(`/api/players/${CUR_PLAYER.id}/edit`, payload);
+  CUR_PLAYER = r.player;
+  renderPlayerDetail();
+  loadPlayers();
+  toast('Saved player changes!');
+}
+
+async function pAction(action, extra={}){
+  const r = await api(`/api/players/${CUR_PLAYER.id}/action`, {action, ...extra});
+  if(r.player){ CUR_PLAYER = r.player; renderPlayerDetail(); }
+  else loadPlayers();
+  toast(r.message || 'Done');
+}
+
+async function sendPlayerMail(){
+  await pAction('mail', {
+    title: g('mailTitle').value, body: g('mailBody').value, coins: Number(g('mailCoins').value)||0,
+    zen: Number(g('mailZen').value)||0, item_id: Number(g('mailItem').value)||0, count: Number(g('mailCnt').value)||1,
+  });
+}
+
+async function givePet(){
+  await pAction('give_pet', {pet: g('newPetName').value, level: Number(g('newPetLv').value)||1, quality: Number(g('newPetQual').value)});
+}
+
+async function savePet(guid){
+  const r = await api(`/api/players/${CUR_PLAYER.id}/pets/edit`, {
+    guid: String(guid), name: g('pt_n_'+guid).value, level: Number(g('pt_lv_'+guid).value),
+    quality: Number(g('pt_q_'+guid).value), growth: Number(g('pt_g_'+guid).value),
+    fortify: Number(g('pt_f_'+guid).value), loyal: Number(g('pt_l_'+guid).value),
+    field: Number(g('pt_ex_'+guid).value), boost: Number(g('pt_b_'+guid).value),
+  });
+  CUR_PLAYER = r.player; renderPlayerDetail(); toast(r.message);
+}
+
+async function deletePet(guid){
+  if(!confirm('Delete this pet permanently?')) return;
+  const r = await api(`/api/players/${CUR_PLAYER.id}/pets/edit`, {guid: String(guid), delete: true});
+  CUR_PLAYER = r.player; renderPlayerDetail(); toast(r.message);
+}
+
+let _sTimer;
+function catalogSearch(type, inputId, resId, targetId){
+  clearTimeout(_sTimer);
+  const q = g(inputId).value.trim();
+  const box = g(resId);
+  if(!q){ box.style.display='none'; return; }
+  _sTimer = setTimeout(async () => {
+    const d = await api(`/api/search?type=${type}&q=${encodeURIComponent(q)}`);
+    if(!d.results.length){ box.style.display='none'; return; }
+    box.innerHTML = d.results.map(x=>`<div onclick="g('${targetId}').value='${x.id}';g('${inputId}').value='${esc(x.name)}';g('${resId}').style.display='none'"><b>#${x.id}</b> ${esc(x.name)} <span style="color:var(--muted)">${esc(x.extra)}</span></div>`).join('');
+    box.style.display = 'block';
+  }, 180);
+}
+
+async function loadEvents(){
+  const d = await api('/api/events');
+  g('worldEventsList').innerHTML = Object.entries(d.available_world).map(([k,v])=>{
+    const run = d.running_world[k];
+    return `<div class="row" style="justify-content:space-between;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:7px">
+      <div><b>${esc(v.name)}</b> <span class="mono" style="color:var(--muted)">(${k}, map ${v.map_id})</span> ${run?`<span class="badge b-on">RUNNING (${run.alive} active)</span>`:'<span class="badge b-off">Idle</span>'}</div>
+      <div class="row">
+        <button class="btn btn-sm btn-green" onclick="triggerEvent({type:'world_event',key:'${k}'})">Start</button>
+        <button class="btn btn-sm btn-red" onclick="triggerEvent({type:'world_event',key:'${k}',stop:true})">Stop</button>
+      </div>
+    </div>`;
+  }).join('');
+  const ov = OVERVIEW || await api('/api/overview');
+  const pOpts = '<option value="0">— Use Map/Coords —</option>' + ov.online_players.map(p=>`<option value="${p.id}">${esc(p.name)} (Map ${p.map_id})</option>`).join('');
+  g('spawnPlayer').innerHTML = pOpts;
+  g('dungPlayer').innerHTML = ov.online_players.map(p=>`<option value="${p.id}">${esc(p.name)} (LV${p.level})</option>`).join('') || '<option value="0">No players online</option>';
+  g('dungKey').innerHTML = '<option value="stairs">Infinite Stairs (floor in Mode)</option>' + d.dungeon_keys.map(x=>`<option value="${x.key}">${esc(x.name)} (LV${x.level} — ${x.modes.join('/')})</option>`).join('');
+}
+
+async function triggerEvent(body){
+  const r = await api('/api/events/trigger', body);
+  toast(r.message);
+  loadEvents(); loadOverview();
+}
+async function sendAnnounce(id){
+  const msg = g(id).value.trim();
+  if(!msg) return;
+  await triggerEvent({type:'announce', message:msg});
+  g(id).value = '';
+}
+async function spawnMob(){
+  await triggerEvent({
+    type:'spawn_mob', monster_id:Number(g('spawnMobId').value), count:Number(g('spawnMobCount').value)||1,
+    player_id:Number(g('spawnPlayer').value)||0, map_id:Number(g('spawnMap').value)||475,
+    x:Number(g('spawnX').value)||160, y:Number(g('spawnY').value)||160,
+  });
+}
+async function launchDungeon(){
+  const key = g('dungKey').value, mode = g('dungMode').value.trim();
+  await triggerEvent({type:'open_dungeon', player_id:Number(g('dungPlayer').value), key, ...(key==='stairs'?{floor:Number(mode)||1}:(mode?{mode}:{}))});
+}
+async function saveAll(){ const r = await api('/api/events/trigger', {type:'save_all'}); toast(r.message); }
+
+async function loadAccountsGuilds(){
+  const [ac, gu, au] = await Promise.all([api('/api/accounts'), api('/api/guilds'), api('/api/auctions')]);
+  g('accountsTbl').innerHTML = ac.accounts.map(a=>`
+    <tr>
+      <td class="mono">${a.id}</td><td><b>${esc(a.name)}</b></td><td>${a.role_count}</td>
+      <td>${a.gm?'<span class="badge b-gm">GM</span>':'User'} ${a.banned?'<span class="badge b-ban">BANNED</span>':''}</td>
+      <td class="row">
+        <button class="btn btn-sm" onclick="accUpdate('${esc(a.name)}',{gm:${!a.gm}})">${a.gm?'Revoke GM':'Make GM'}</button>
+        <button class="btn btn-sm ${a.banned?'btn-green':'btn-red'}" onclick="accUpdate('${esc(a.name)}',{banned:${!a.banned}})">${a.banned?'Unban':'Ban'}</button>
+      </td>
+    </tr>`).join('');
+  g('guildsTbl').innerHTML = gu.guilds.length ? gu.guilds.map(x=>`
+    <tr>
+      <td class="mono">${x.id}</td><td><b>${esc(x.name)}</b></td>
+      <td><input id="glv_${x.id}" type="number" value="${x.level}" style="width:55px"></td>
+      <td><input id="gmn_${x.id}" type="number" value="${x.money}" style="width:95px"></td>
+      <td><input id="gex_${x.id}" type="number" value="${x.exp}" style="width:85px"></td>
+      <td>${x.members}</td>
+      <td><button class="btn btn-sm btn-gold" onclick="editGuild(${x.id})">Save</button></td>
+    </tr>`).join('') : '<tr><td colspan="7" style="color:var(--muted);text-align:center">No guilds created yet.</td></tr>';
+  g('auctionsTbl').innerHTML = au.auctions.length ? au.auctions.map(x=>`
+    <tr>
+      <td class="mono">#${x.id}</td><td>${esc(x.title)}</td><td>${esc(x.seller)}</td>
+      <td class="mono">${x.price}</td><td>${x.state}</td>
+      <td><button class="btn btn-sm btn-red" onclick="cancelAuction(${x.id})">Expire</button></td>
+    </tr>`).join('') : '<tr><td colspan="6" style="color:var(--muted);text-align:center">No auction listings.</td></tr>';
+}
+
+async function createAccount(){
+  const r = await api('/api/accounts/update', {action:'create', name:g('newAccName').value, password:g('newAccPass').value, gm:g('newAccGm').checked});
+  g('newAccName').value=''; g('newAccPass').value='';
+  toast(r.message); loadAccountsGuilds();
+}
+async function accUpdate(name, fields){ const r = await api('/api/accounts/update', {name, ...fields}); toast(r.message); loadAccountsGuilds(); }
+async function editGuild(id){
+  const r = await api('/api/guilds/edit', {id, level:Number(g('glv_'+id).value), money:Number(g('gmn_'+id).value), exp:Number(g('gex_'+id).value)});
+  toast(r.message);
+}
+async function cancelAuction(id){ const r = await api('/api/auctions/cancel', {id}); toast(r.message); loadAccountsGuilds(); }
+
+async function loadSettings(){
+  const s = await api('/api/settings');
+  for(const k of ['exp_rate','coin_rate','drop_rate','pet_exp_rate','max_players','motd']) g('set_'+k).value = s[k];
+  g('set_pvp_enabled').value = String(!!s.pvp_enabled);
+  g('set_open_login').value = String(!!s.open_login);
+  g('setBindInfo').textContent = `Game ${s.host}:${s.ports.join(',')} | Web ${s.web_host}:${s.web_port}`;
+}
+async function saveSettings(){
+  const r = await api('/api/settings', {
+    exp_rate: Number(g('set_exp_rate').value), coin_rate: Number(g('set_coin_rate').value),
+    drop_rate: Number(g('set_drop_rate').value), pet_exp_rate: Number(g('set_pet_exp_rate').value),
+    max_players: Number(g('set_max_players').value), motd: g('set_motd').value,
+    pvp_enabled: g('set_pvp_enabled').value === 'true', open_login: g('set_open_login').value === 'true',
+  });
+  toast(r.message); loadOverview();
+}
+
+async function loadLogs(){
+  const d = await api('/api/logs');
+  LOGS = d.logs; renderLogs();
+}
+function renderLogs(){
+  const q = (g('logFilter').value||'').toLowerCase();
+  const box = g('logBox');
+  box.innerHTML = LOGS.filter(l=>!q || l.msg.toLowerCase().includes(q) || l.name.toLowerCase().includes(q))
+    .map(l=>`<div class="log-${l.level}">[${l.ts}] [${l.level}] ${esc(l.name)}: ${esc(l.msg)}</div>`).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+async function refreshAll(){
+  const chk = await fetch('/api/auth/check', {headers: TOKEN?{'X-Admin-Token':TOKEN}:{}}).then(r=>r.json());
+  if(!chk.ok){ g('authModal').style.display='flex'; return; }
+  await loadOverview();
+}
+
+refreshAll();
+setInterval(() => {
+  const active = document.querySelector('.tab.active')?.id;
+  if(active === 'tab-dash') loadOverview().catch(()=>{});
+  if(active === 'tab-logs') loadLogs().catch(()=>{});
+}, 5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# generated from your own client by tools/setup_data.py
+/re/
+/server/data/walk/
+# local state
+/server/config.json
+/server/cache/
+*.db
+*.db-*
+*.log
+__pycache__/
