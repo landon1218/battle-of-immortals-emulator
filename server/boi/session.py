@@ -109,8 +109,10 @@ class Session:
             elif ok:
                 ok = self.server.config['open_login']      # accounts without a password exist only for local testing
             if not ok:
-                log.info('login refused for %r', name)
-                self.send(gnet.error(2 if acc else 3))
+                why = 'no such account - create it with account.py add' if not acc else 'banned' if acc['banned'] \
+                    else 'wrong password' if acc['login_key'] is not None else 'account has no password - set one with account.py add'
+                log.info('login refused for %r: %s', name, why)
+                self.send(gnet.error(3 if acc else 2))          # client texts: 2 incorrect account, 3 incorrect password
                 return
             for s in list(self.server.sessions):           # one connection per account
                 if s is not self and s.account and s.account['id'] == acc['id']:

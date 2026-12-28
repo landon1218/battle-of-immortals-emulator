@@ -16,6 +16,8 @@ No database server, no packages to install.
    (The ready-made server download from the release thread already has this done.)
 3. Run `start-server.bat`. Wait for `listening on 127.0.0.1 ports [...]`.
 4. In the client folder run `Play.bat`, then log in with any name and password - the account is created on first login.
+   (This only happens on your own PC. For a server other people connect to, create accounts first - see
+   [Accounts](docs/CONFIGURATION.md#accounts).)
 
 The same from a terminal:
 

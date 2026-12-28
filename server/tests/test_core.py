@@ -27,6 +27,25 @@ class Core(ServerTest):
             await bad.login(self.srv.port)
         await good.login(self.srv.port)
 
+    async def test_account_name_with_capitals(self):
+        from boi import gnet
+        self.srv.db.add_account('MrSmith', gnet.account_key('MrSmith', 'Secret123'))
+        c = FakeClient('MrSmith', 'Secret123')
+        self.clients.append(c)
+        await c.login(self.srv.port)
+
+    async def test_login_error_codes(self):
+        """The client shows 2 as "Incorrect account" and 3 as "Incorrect password"."""
+        from boi import gnet
+        self.srv.config['open_login'] = False
+        self.srv.db.add_account('bob', gnet.account_key('bob', 'secret'))
+        for name, password, code in (('nobody', 'secret', 2), ('bob', 'wrong', 3)):
+            c = FakeClient(name, password)
+            self.clients.append(c)
+            with self.assertRaises(PermissionError) as refused:
+                await c.login(self.srv.port)
+            self.assertEqual(refused.exception.args[0], code)
+
     async def test_two_players_see_each_other(self):
         a, b = await self.player('Ann'), await self.player('Ben', 3)
         await a.quiet(.7)

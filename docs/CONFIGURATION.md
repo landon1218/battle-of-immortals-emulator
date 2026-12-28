@@ -25,6 +25,10 @@ Restart the server after editing the file. Another file can be used with `python
 
 ## Accounts
 
+On your own PC (`host` `127.0.0.1`, the default) just type a new name and password in the game: the account is created.
+On a LAN or internet server the game cannot create accounts, so the host makes them with the commands below (or in the web panel).
+Account names are not case sensitive; passwords are.
+
 ```
 python server/account.py add NAME PASSWORD     # create, or change the password
 python server/account.py gm NAME 1             # give GM rights (0 takes them away)
@@ -64,5 +68,6 @@ Stop the server (Ctrl+C) and copy `server/boi.db`. Characters are saved every 30
 | `Game data is missing` | Run `setup-data.bat` |
 | `port ... unavailable` | Another program uses it; change `ports` here and in the client's `Bin/ServerList.ini`, or `web_port` |
 | Client cannot connect | Server running? Same address and ports on both sides? Firewall? |
-| Login refused on a LAN or internet server | Create the account with `account.py add` |
+| "Incorrect account" | That account does not exist on this server: create it with `account.py add` |
+| "Incorrect password" | Set it again with `account.py add NAME PASSWORD` (also needed for accounts with capital letters made with a download from before this fix) |
 | Something in game does nothing | Run `python server/main.py --trace --log server/trace.log`, repeat it, and attach the log to your report (it contains your chat and account names - check it first) |

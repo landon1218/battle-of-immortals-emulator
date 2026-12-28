@@ -117,9 +117,10 @@ class FakeClient:
         await self.connect(port)
         ch = await self.expect(20002)
         nonce = gnet.parse(ch)[1].octets()
-        key = hashlib.md5((self.name + self.password).encode()).digest()
+        name = self.name.lower()                        # the real client sends and hashes the name in lower case
+        key = hashlib.md5((name + self.password).encode()).digest()
         resp = hmac.new(key, nonce, 'md5').digest()
-        self.gnet(gnet.RESPONSE, gnet.octets(self.name.encode()) + gnet.octets(bytes(54)) + gnet.octets(resp) + struct.pack('>I', 0))
+        self.gnet(gnet.RESPONSE, gnet.octets(name.encode()) + gnet.octets(bytes(54)) + gnet.octets(resp) + struct.pack('>I', 0))
         answer = gnet.parse(await self.expect(20002))
         if answer[0] != gnet.KEYEXCHANGE:
             raise PermissionError(answer[1].u32())

@@ -74,8 +74,9 @@ def error(code):
 
 
 def account_key(username, password):
-    """What the database stores: MD5(username + password), the HMAC key of login type 0."""
-    return hashlib.md5(username.encode('gbk') + password.encode('gbk')).digest()
+    """What the database stores: MD5(username + password), the HMAC key of login type 0.
+    The client lowercases the account name before it hashes it; the password keeps its case."""
+    return hashlib.md5(username.lower().encode('gbk') + password.encode('gbk')).digest()
 
 
 def check_response(key, nonce, response):
