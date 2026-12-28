@@ -117,7 +117,7 @@ def offer_gift(p):
     s.setdefault('ready', time.time() + wait)
     if s['ready'] > time.time() + wait:
         s['ready'] = time.time() + wait
-    left = max(0, round(s['ready'] - time.time()))
+    left = max(3, round(s['ready'] - time.time()))             # from 0 the client counts on below zero ("71582788 min") and never asks
     p.send(Writer(20106).u8(gift).raw(bytes(5)).u32(left).u8(n).u32(item).build())
 
 

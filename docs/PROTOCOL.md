@@ -102,6 +102,8 @@ Player block = fighter + `u8 sex, u16 prof, u8, u16 title, u8, u16 stateBits, u1
 |---|---|---|
 | 1184 (30 bytes) | C>S | moving: u32 @0C, f32 x,y,z @10, u16 speed*100 @1C, entity id @04 |
 | 1186 (28 bytes) | C>S | stopped: u32 @0C, f32 x,y,z @10, entity id @04 |
+| 1304 (12 bytes) | S>C | allows the next 1184. The client sends one, clears a flag (0x5556C0) and is silent until this sets it again (0x518010); a walk without it is only known by its 1186 |
+| 1343 (16 bytes) | both | walk mark: u16 cell x, u16 cell y the player clicked (world * 1.5625); at most 3 a second |
 | 1154 (0x482) | S>C | CPosChangePackage: u8 compressed(zlib) @0C, u8 count (<= 200) @0D, body @0E = `{u32 id, u8 type}*count` then per-entry data |
 
 Entry data by type: 0 player moving / 2 player stopped / 5 player forced to position: 3 f32. 6 monster, pet or NPC walks: 6 f32 (from, to).

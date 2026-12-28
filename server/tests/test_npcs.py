@@ -3,7 +3,7 @@ import unittest
 
 from fake_client import A, ServerTest, give_levels, place
 from boi.data import DATA
-from boi.quests import CAN_FINISH
+from boi.quests import CAN_FINISH, SCRIPT_COINS
 
 
 class Npcs(ServerTest):
@@ -41,7 +41,7 @@ class Npcs(ServerTest):
         a.send(11508, 'H', 501)
         self.assertEqual((await a.expect(11509)).get('B', 0x14), 0)
         self.assertNotIn(501, p.quests)
-        self.assertEqual(p.attrs[A.COINS], coins + q.money)
+        self.assertEqual(p.attrs[A.COINS], coins + q.money + (SCRIPT_COINS if q.untold_coins else 0))
         self.assertTrue(p.attrs[A.EXP] > exp or p.level > 1 or not q.exp)
 
     async def test_kill_quest_counts_and_cancel(self):

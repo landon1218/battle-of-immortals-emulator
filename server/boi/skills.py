@@ -20,6 +20,11 @@ NORMAL_ATTACKS = range(9501, 9525)
 CLASS_ATTACK = {1: 9501, 2: 9513, 3: 9514, 4: 9511, 5: 9512, 6: 9524}      # the client's own default hot keys, 0x534780
 DEFAULT_KEYS = {1: (8001, 8002), 2: (8101, 8102), 3: (8201, 8202), 4: (8301, 8302, 8304), 5: (8401, 8402), 6: (12001, 12002)}
 
+# Skills whose tooltip only says "heavy damage": (at level 1, more per level) for physical %, magical % and bonus damage. The XP skills
+# follow those of the Berzerker (105% and 1400, 15% and 1000 more per level) and the Slayer, whose tooltips do tell.
+UNTOLD = {8010: ((150, 10), (0, 0), (0, 0)), 8102: ((105, 15), (0, 0), (1400, 1000)), 8302: ((0, 0), (105, 15), (1200, 1000)),
+          8402: ((0, 0), (105, 15), (1400, 1000)), 12002: ((0, 0), (105, 15), (1400, 1000))}
+
 _MARK = re.compile(r'\{?<?#(?:FF|ff)[0-9A-Fa-f]{6}=|#\}|\\n')
 _NUM = r'(\d[\d,]*(?:\.\d+)?)'
 
@@ -226,7 +231,12 @@ class Skill:
         if re.search(r'(increas\w*|reduc\w*)[^.]*?(physical|magic(al)?) attack', low) and not re.search(r'deal|damage', low):
             self.phys = self.magic = 0.0
         self.flat = num(r'(?:plus|and|dealing|with|additional|deals)(?: an additional| up to)? ' + _NUM +
-                        r'(?: bonus| hp)? ?(?:fire|ice|light|dark|poison)? ?damage|physical attack plus ' + _NUM)
+                        r'(?: bonus| hp)? ?(?:fire|ice|light|dark|poison|magic|physical)? ?damage|physical attack plus ' + _NUM + '|' + _NUM + ' bonus damage')
+        if not self.phys and not self.magic:               # "deals 258% damage" does not say which kind: that of the class
+            strength = num(r'\bdeal(?:s|ing) ' + _NUM + '% damage') or num(r'causes up to ' + _NUM + '% damage') / 2
+            self.phys, self.magic = (0.0, strength) if self.profession >= 4 else (strength, 0.0)
+        if self.id in UNTOLD:
+            self.phys, self.magic, self.flat = (a + b * (self.level - 1) for a, b in UNTOLD[self.id])
         m = re.search(r'(fire|ice|light|dark) (?:damage|attack)', low)
         self.element = m[1] if m and (self.phys or self.magic or self.flat) else ''
         self.max_targets = int(num(r'up to ' + _NUM + r' (?:\w+ ){0,3}?(?:targets|enemies|foes|allies|players|friendly)', 1)) or 1
@@ -292,7 +302,7 @@ class SkillBook:
 
     @cached_property
     def skills(self):
-        return cached('skills_v3', DATA.sources('status', 'skill'), self._parse)
+        return cached('skills_v4', DATA.sources('status', 'skill'), self._parse)
 
     def _parse(self):
         out = {}

@@ -18,6 +18,7 @@ log = logging.getLogger('session')
 MAX_ROLES = 5
 NAME = re.compile(r'^[A-Za-z0-9\u4e00-\u9fff]{2,14}$')
 DELETE_DELAY = 24 * 3600
+MOVE_LAG = 15.0         # seconds of walking a player may be behind with position reports
 
 
 class Session:
@@ -205,6 +206,7 @@ SELECT = {24704: Session.end_sale, 20007: Session.choose_line, 1012: Session.ent
 def map_loaded(world, p, pkt):
     first = not p.ready and not p.greeted
     p.ready = True
+    p.reported, p.move_time = True, time.monotonic()
     p.map.refresh(p)
     for q in p.map.players.values():
         if q is not p:
@@ -223,6 +225,7 @@ def map_loaded(world, p, pkt):
 @on(1184)
 def moving(world, p, pkt):
     x, y, _ = pkt.get('3f', 0x10)
+    p.reported = True
     move(world, p, x, y, False)
 
 
@@ -240,10 +243,13 @@ def move(world, p, x, y, stop):
         return
     now = time.monotonic()
     dist = ((x - p.x) ** 2 + (y - p.y) ** 2) ** .5
-    # The client reports several times a second. Allow a burst after lag, then pull the player back.
-    p.move_credit = min(12.0, p.move_credit + (now - p.move_time) * p.speed * 1.4)
+    # The client reports about five times a second (P.report_moves). Whoever was silent for a while, because the line hung, may
+    # have walked all that time; only what nobody can have walked is pulled back.
+    p.move_credit = min(p.speed * MOVE_LAG, p.move_credit + (now - p.move_time) * p.speed * 1.4)
     p.move_time = now
     if p.dead or dist > p.move_credit + 1.5 or world.combat.flag(p, 'root'):
+        if not p.dead and dist > .5:
+            log.debug('%s pulled back from %.1f,%.1f to %.1f,%.1f (credit %.1f)', p.name, x, y, p.x, p.y, p.move_credit)
         for pkt in P.positions([P.place(p)]):
             p.send(pkt)
         return

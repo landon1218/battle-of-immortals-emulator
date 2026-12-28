@@ -189,6 +189,12 @@ def attributes(eid, values):
 def move_player(e): return e.eid, 0, struct.pack('<3f', e.x, e.y, 0.0)
 def stop_player(e): return e.eid, 2, struct.pack('<3f', e.x, e.y, 0.0)
 def place(e): return e.eid, 5, struct.pack('<3f', e.x, e.y, 0.0)
+def report_moves():
+    """1304: the client sends one "moving" (1184) and then stays silent until this allows the next one (0x518010 sets the flag that
+    0x5556C0 clears). Without it the server learns nothing of a walk but its end."""
+    return Writer(1304).build()
+
+
 def walk_to(e, x, y): return e.eid, 6, struct.pack('<6f', e.x, e.y, 0.0, x, y, 0.0)
 
 

@@ -70,6 +70,7 @@ class Quest:
         self.exp, self.money = d.get('Reward_Success_Exp', 0), d.get('Reward_Success_Money', 0)
         self.rewards = self.pairs('Reward_Success_Item%d', range(1, 10))
         self.scripted = bool(d.get('Reward_Script')) and not self.exp and not self.money
+        self.untold_coins = bool(d.get('Reward_Script')) and not self.money              # the window shows "Coins ???"
         self.next, self.title, self.prestige = d.get('Reward_Success_TaskID', 0), d.get('Reward_Success_Title', 0), d.get('Reward_Success_Prestige') or [0, 0]
         self.type, self.mode = d.get('Base_Type', 0), d.get('Accept_Mode', 0)
         self.hours = d.get('Accept_Time') or [0, 0]          # minutes of the day
@@ -310,6 +311,7 @@ class Quests:
         self.world.emit('quest', p, q)
         if q.scripted:
             self.world.events.gain_exp(p, int(stats.exp_to_next(p.level) * SCRIPT_EXP))
+        if q.untold_coins:
             self.world.events.add(p, A.COINS, SCRIPT_COINS * p.level)
         self.world.events.gain_exp(p, q.exp)
         if q.next in self.all:
@@ -317,8 +319,8 @@ class Quests:
         self.begin(p)
         self.dismiss(p, q)
         self.marks(p)
-        if q.goto[0] in DATA.maps:
-            self.world.teleport(p, q.goto[0], (q.goto[1] + .5) * 2.56, (q.goto[2] + .5) * 2.56)
+        if any(q.goto) and q.goto[0] in DATA.maps:                     # [0, 0, 0] means "stay here", although map 0 exists
+            self.world.teleport(p, *map(float, q.goto))                # world units: 155, 106, 255 is beside the coffins there
         return OK
 
     def fail(self, p, q):

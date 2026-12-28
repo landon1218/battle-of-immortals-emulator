@@ -100,6 +100,7 @@ class Player(Entity):
         self.visible = {}              # entity id -> entity the client currently knows
         self.ready = False             # client finished loading the map
         self.moving = False
+        self.reported = False          # it sent a 1184 and waits for the 1304 that allows the next
         self.points = {int(k): v for k, v in s.get('points', {}).items()}      # spent free attribute points
         self.auto, self.auto_gap, self.moving = None, 0.0, False       # whom the client asked to keep hitting, distance at the last step
         self.auto_since = 0.0          # when the client asked for it

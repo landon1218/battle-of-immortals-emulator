@@ -1,4 +1,5 @@
 """Static game data exported from the client (see tools/data). Everything loads lazily."""
+import heapq
 import json
 import os
 import pickle
@@ -39,6 +40,61 @@ class WalkGrid:
     def line_free(self, x0, y0, x1, y1):
         n = int(max(abs(x1 - x0), abs(y1 - y0)) * CELL) + 1
         return all(self.free(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n) for i in range(n + 1))
+
+    def roomy(self, x, y, r=2):
+        """Nothing in the way within r cells: whoever stands there can be reached and hit from every side."""
+        cx, cy = int(x * CELL + .5), int(y * CELL + .5)
+        return all(self.cell_free(cx + i, cy + j) for i in range(-r, r + 1) for j in range(-r, r + 1))
+
+    def nearest_roomy(self, x, y, reach=12):
+        """Closest roomy point in sight of a walkable one, which itself is the answer when there is none."""
+        if self.roomy(x, y):
+            return x, y
+        cx, cy = int(x * CELL + .5), int(y * CELL + .5)
+        spots = sorted((i * i + j * j, (cx + i) / CELL, (cy + j) / CELL) for i in range(-reach, reach + 1) for j in range(-reach, reach + 1))
+        return next(((u, v) for _, u, v in spots if self.roomy(u, v) and self.line_free(x, y, u, v)), (x, y))
+
+    def step_towards(self, x0, y0, x1, y1, most=900):
+        """Where to walk first to get from one point to another around obstacles: the goal itself when it is in sight, else the last
+        cell of the way that can be seen. None when `most` cells were searched without finding a way."""
+        if self.line_free(x0, y0, x1, y1):
+            return x1, y1
+        a, b = [(int(x * CELL + .5), int(y * CELL + .5)) for x, y in (self.nearest_free(x0, y0), self.nearest_free(x1, y1))]
+        far = lambda c: max(abs(c[0] - b[0]), abs(c[1] - b[1])) + .4 * min(abs(c[0] - b[0]), abs(c[1] - b[1]))
+        heap, came, cost = [(far(a), a)], {a: None}, {a: 0.0}
+        while heap and most:
+            _, c = heapq.heappop(heap)
+            if c == b:
+                break
+            most -= 1
+            for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+                n = c[0] + i, c[1] + j
+                if not self.cell_free(*n) or i and j and not (self.cell_free(c[0] + i, c[1]) and self.cell_free(c[0], c[1] + j)):
+                    continue
+                g = cost[c] + (1.4 if i and j else 1)
+                if g < cost.get(n, 1e9):
+                    cost[n], came[n] = g, c
+                    heapq.heappush(heap, (g + far(n), n))
+        if b not in came:
+            return None
+        way = []
+        while b:
+            way.append(b)
+            b = came[b]
+        way.reverse()                                          # from the start on
+        seen = None
+        for cx, cy in way[1:]:
+            if not self.line_free(x0, y0, cx / CELL, cy / CELL) and seen:
+                break
+            seen = cx / CELL, cy / CELL
+        return seen
+
+    def nearest_open(self, x, y):
+        """Closest walkable point of the whole map, None when there is not one."""
+        n = self.SIZE
+        x, y = min(max(x, 0.0), (n - 1) / CELL), min(max(y, 0.0), (n - 1) / CELL)
+        px, py = self.nearest_free(x, y, n)
+        return (px, py) if self.free(px, py) else None
 
     def nearest_free(self, x, y, reach=24):
         """Closest walkable point, searching rings of cells; the input when nothing is near."""
@@ -175,9 +231,11 @@ class GameData:
 
     @cached_property
     def monster_points(self):
-        """map -> [(monster id, x, y)]"""
+        """map -> [(monster id, x, y)]. 198 rows say map 0 at 0, 0: monsters whose place the table does not know."""
         out = {}
         for r in self.rows('monsterpos'):
+            if float(r[3]) == 0 and float(r[4]) == 0:
+                continue
             out.setdefault(int(r[2]), []).append((int(r[0]), float(r[3]), float(r[4])))
         return out
 

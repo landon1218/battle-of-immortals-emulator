@@ -14,7 +14,6 @@ from ..skills import BOOK
 from ..wire import Writer
 
 COUNTER_CHANCE = .3          # "Attackers have a chance to take damage"
-SHURA = 260                  # % physical attack, "heavy damage"
 BLINK = 9.0                  # world units of Telekinesis
 SACRED = [i for ids in BOOK.by_profession.values() for i in ids if BOOK.get(i, 10) and BOOK.get(i, 10).name.strip() == 'Sacred Armor']
 
@@ -141,7 +140,6 @@ def shura(world, p, t, s):
     if t is None:
         return
     c = world.combat
-    s.phys, s.max_targets = SHURA, 10
     hits = [(e, *c.hit(p, e, s)) for e in around(world, p, t.x, t.y, 10.0, 10)]
     strike(world, p, s, hits)
     slow = next((i for i in sorted(BOOK._status_names.get('reduce attack speed', ()))), 10633)

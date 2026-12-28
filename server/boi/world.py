@@ -20,6 +20,7 @@ SAVE = 30.0            # seconds between saves of everyone online
 HOME = (128, 92.0, 210.0)          # Expedition Camp, next to Orion who gives the first quest
 INSTANCE_LINGER = 60.0  # seconds an empty private copy of a map is kept
 GROUP_SIZE, GROUP_RADIUS = 6, 14.0     # monsters placed around each monsterpos point
+SPACING = 3.0          # and how far apart they stand
 
 
 def spawn_pet(e):
@@ -59,16 +60,22 @@ class MapInstance:
                 self.spawn_group(row, x, y, 1 if row.kind == 'boss' or row.rank in (2, 6) else GROUP_SIZE, rng)
 
     def spawn_group(self, row, x, y, count, rng=random):
-        out = []
+        """The first one on the spot, the others around it: in sight of it and not on top of each other."""
+        x, y = self.grid.nearest_roomy(*(self.grid.nearest_open(x, y) or (x, y)))      # some points of the table lie inside rocks
+        taken, out = [(x, y)], []
         for i in range(count):
             px, py = x, y
-            for _ in range(20 if i else 0):
-                a, r = rng.uniform(0, math.tau), rng.uniform(2, GROUP_RADIUS)
-                px, py = x + math.cos(a) * r, y + math.sin(a) * r
-                if self.grid.free(px, py) and self.grid.line_free(x, y, px, py):
-                    break
-            else:
-                px, py = self.grid.nearest_free(x, y)
+            if i:
+                gap = SPACING
+                for n in range(60):
+                    a, r = rng.uniform(0, math.tau), rng.uniform(2, GROUP_RADIUS)
+                    px, py = x + math.cos(a) * r, y + math.sin(a) * r
+                    if self.grid.roomy(px, py, 1) and self.grid.line_free(x, y, px, py) and all((px - u) ** 2 + (py - v) ** 2 >= gap * gap for u, v in taken):
+                        break
+                    gap *= .97                                     # a narrow place: move closer together
+                else:
+                    px, py = x, y
+                taken.append((px, py))
             out.append(self.add(Monster(row, px, py)))
         return out
 
@@ -131,7 +138,7 @@ class MapInstance:
         if not self.moves:
             return
         moves, self.moves = self.moves, {}
-        for p in self.players.values():
+        for p in list(self.players.values()):
             mine = [m for i, m in moves.items() if i in p.visible]
             for pkt in P.positions(mine):
                 p.send(pkt)
@@ -161,6 +168,10 @@ class MapInstance:
                     m.x += (tx - m.x) / d * step
                     m.y += (ty - m.y) / d * step
             (self.world.combat if isinstance(m, Monster) else self.world.pets).think(self, m, now)
+        for p in list(self.players.values()):
+            if p.reported and p.ready:
+                p.reported = False
+                p.send(P.report_moves())
         for m in [m for m in self.dead if now >= m.respawn_at]:
             self.dead.remove(m)
             if not m.summoned:
@@ -261,7 +272,12 @@ class World:
         if p.vars.get('outside'):                      # logged out inside a private map
             p.map_id, p.x, p.y = p.vars.pop('outside')
         m = self.map(p.map_id)
-        p.x, p.y = m.grid.nearest_free(p.x, p.y)
+        x, y = m.grid.nearest_free(p.x, p.y)
+        if p.map_id not in DATA.maps or not m.grid.free(x, y):         # saved inside solid rock: nobody can play there
+            log.warning('%s was stuck at map %s %.1f,%.1f and starts at the Expedition Camp', p.name, p.map_id, p.x, p.y)
+            p.map_id, x, y = HOME
+            m = self.map(p.map_id)
+        p.x, p.y = x, y
         m.add(p)
 
     def leave(self, p):
@@ -281,7 +297,7 @@ class World:
             p.vars.pop('outside', None)
         elif p.map.key is None:
             p.vars['outside'] = [p.map_id, p.x, p.y]
-        x, y = m.grid.nearest_free(x, y)
+        x, y = m.grid.nearest_open(x, y) or (x, y)
         p.map.remove(p)
         p.visible.clear()
         p.npc_marks.clear()

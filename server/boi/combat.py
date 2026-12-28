@@ -554,8 +554,15 @@ class Combat:
                     self.resolve(mo, target, s, None, None, BOTH)
             elif now >= mo.next_step and not self.flag(mo, 'root'):
                 mo.next_step = now + .4
-                k = (d - MELEE * .7) / d
-                m.walk(mo, mo.x + (target.x - mo.x) * k, mo.y + (target.y - mo.y) * k, max(2.0, self.stat(mo, A.SPEED) / 100))
+                speed = max(2.0, self.stat(mo, A.SPEED) / 100)
+                if m.grid.line_free(mo.x, mo.y, target.x, target.y):
+                    k = (d - MELEE * .7) / d
+                    m.walk(mo, mo.x + (target.x - mo.x) * k, mo.y + (target.y - mo.y) * k, speed)
+                elif step := m.grid.step_towards(mo.x, mo.y, target.x, target.y):
+                    m.walk(mo, *step, speed)
+                else:                                          # no way to get there
+                    m.halt(mo)
+                    mo.next_step = now + 1.5
             return
         mo.returning = False
         if mo.aggressive:
