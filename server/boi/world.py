@@ -20,6 +20,10 @@ SAVE = 30.0            # seconds between saves of everyone online
 HOME = (128, 92.0, 210.0)          # Expedition Camp, next to Orion who gives the first quest
 INSTANCE_LINGER = 60.0  # seconds an empty private copy of a map is kept
 GROUP_SIZE, GROUP_RADIUS = 6, 14.0     # monsters placed around each monsterpos point
+# Worn by a new character: the Trial weapon and shield of the class and the level 1 pieces of its "Beginner" set. Nothing in the client hands
+# these out, while quests give exactly the missing pieces: boots at level 2, helm at 6, belt at 10. The Summoner's set has no level 1 pieces.
+STARTER_GEAR = {1: (19501, 39211, 39212, 39213, 39215), 2: (18300, 39001, 39221, 39222, 39223, 39225), 3: (18600, 39231, 39232, 39233, 39235),
+                4: (18900, 39241, 39242, 39243, 39245), 5: (19200, 39002, 39251, 39252, 39253, 39255), 6: (19401,)}
 SPACING = 3.0          # and how far apart they stand
 
 
@@ -226,11 +230,15 @@ class World:
             state(it)
         return it
 
-    @staticmethod
-    def new_role_state(profession, sex, looks, birthday):
+    def starter_gear(self, profession):
+        """slot -> item a new character wears."""
+        return {DATA.item(i).equip_slot: self.new_item(i, bound=1) for i in STARTER_GEAR[profession]}
+
+    def new_role_state(self, profession, sex, looks, birthday):
         a = stats.fresh_attrs(profession)
         return {'map': HOME[0], 'x': HOME[1], 'y': HOME[2], 'looks': looks, 'birthday': birthday, 'attrs': a,
-                'skills': {s: 1 for s in stats.known_skills(profession)}, 'bags': {}, 'equipment': {}}
+                'skills': {s: 1 for s in stats.known_skills(profession)}, 'bags': {}, 'equipment': self.starter_gear(profession),
+                'vars': {'starter': 1}}
 
     def map(self, map_id):
         m = self.maps.get(map_id)
@@ -278,6 +286,11 @@ class World:
             p.map_id, x, y = HOME
             m = self.map(p.map_id)
         p.x, p.y = x, y
+        if not p.vars.get('starter'):                   # made before characters started with gear
+            p.vars['starter'] = 1
+            if p.level < 10:
+                for slot, it in self.starter_gear(p.profession).items():
+                    p.equipment.setdefault(slot, it)
         m.add(p)
 
     def leave(self, p):

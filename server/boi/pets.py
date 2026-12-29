@@ -643,9 +643,10 @@ class Pets:
             return
         if p.level < pet.kind.carry:
             return text(p, 'You need to be level %d to catch this pet.' % pet.kind.carry)
-        from .combat import CAST, skill_packet
+        from .combat import cast_packet
         p.casting = token = object()
-        p.map.broadcast(p, skill_packet(p, s, CAST))
+        p.cast_skill, p.cast_on = s, pet
+        p.map.broadcast(p, cast_packet(p, s, pet))
         self.catching[p.eid] = (pet, time.monotonic() + s.cast_ms / 1000, token)
 
     def decide(self, p, pet, token):

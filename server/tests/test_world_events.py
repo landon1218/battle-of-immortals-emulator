@@ -72,9 +72,10 @@ class WorldEvents(ServerTest):
         W.lend_probe(self.world, p)
         self.assertFalse(W.probe(self.world, p))                     # tells the map
         for _ in range(W.PROBES):
-            W.probe(self.world, p)                                  # points to the next place
-            p.map_id, p.x, p.y = p.vars['probe']['at']
-            done = W.probe(self.world, p)
+            done = W.probe(self.world, p)                           # points to the next place, or finds it when that is right here
+            if p.vars.get('probe', {}).get('at'):
+                p.map_id, p.x, p.y = p.vars['probe']['at']
+                done = W.probe(self.world, p)
         self.assertTrue(done)
 
     async def test_offerings(self):

@@ -29,6 +29,7 @@ class Entity:
     dx, dy = 0.0, -1.0
     dead = False
     casting = None                     # token of the skill whose cast bar is running
+    cast_skill = cast_on = None        # the skill itself and its target
 
     def __init__(self, eid, x, y):
         self.eid, self.x, self.y = eid, float(x), float(y)

@@ -106,8 +106,12 @@ class DeepMechanicsTests(ServerTest):
         mob.hp = mob.max_hp = 50000
         p.last_target = mob
         pet.hp = pet.max_hp // 2
-        pet.next_attack = 0
-        self.world.pets.think(p.map, pet, time.monotonic())
+        for _ in range(8):                               # one blow in twenty misses
+            pet.next_attack = 0
+            pet.cooldowns.clear()
+            self.world.pets.think(p.map, pet, time.monotonic())
+            if mob.hp < 50000:
+                break
         self.assertLess(mob.hp, 50000)
         # Adv Blood Suck (9183) heals pet on dealing damage!
         self.assertGreater(pet.hp, pet.max_hp // 2)

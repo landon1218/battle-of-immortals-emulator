@@ -110,6 +110,62 @@ class Playable(ServerTest):
         activities.offer_gift(a.p)
         self.assertGreater((await a.expect(20106)).get('I', 0x12), 0)
 
+    async def pot(self, a):
+        p = a.p
+        mo = next(m for m in p.map.monsters.values() if m.row.name == 'Water Pot')
+        place(self.srv, a, mo.x + 1, mo.y)
+        await a.quiet(.3)
+        a.forget()
+        a.send(11002, 'IIHff', p.eid, mo.eid, 9906, 0, 0)
+        return mo
+
+    async def test_pot_is_opened_with_a_cast_bar(self):
+        """The client shows bar and animation only for a cast that names its target, and takes the bar away only for entities of kind 10."""
+        a = await self.player('Ann')
+        mo = await self.pot(a)
+        cast = await a.expect(11003)
+        self.assertEqual((cast.get('H', 0x1C), cast.get('B', 0x1F), cast.get('B', 0x20), cast.get('B', 0x21)), (9906, 1, 0, 0))
+        self.assertEqual(cast.get('I', 0x2A), mo.eid)
+        a.send(11002, 'IIHff', a.p.eid, mo.eid, 9906, 0, 0)        # a second click does not start again
+        done = await a.expect(11003, timeout=7)
+        self.assertEqual((done.get('B', 0x20), done.get('B', 0x21)), (0, 1))
+        self.assertEqual(done.get('Ii', 0x2A), (mo.eid, 0))        # nothing left in it
+        await a.quiet(.3)
+        self.assertTrue(mo.dead)
+        self.assertTrue(a.p.bags)
+        from boi import packets
+        self.assertIn(mo.monster_id.to_bytes(4, 'little') + b'\x0a\0', packets.spawn_monster(mo))
+
+    async def test_walking_off_ends_the_cast_bar(self):
+        a = await self.player('Ann')
+        mo = await self.pot(a)
+        await a.expect(11003)
+        a.p.move_time -= 1
+        a.walk(a.p.x + 1.5, a.p.y)
+        stop = await a.expect(11003, timeout=1)
+        self.assertEqual((stop.get('B', 0x20), stop.get('B', 0x21)), (2, 1))
+        self.assertFalse(a.p.casting or mo.dead)
+
+    async def test_new_characters_wear_starter_gear(self):
+        for prof in range(1, 7):
+            c = await self.player('Hero' + 'ABCDEF'[prof - 1], prof)
+            worn = {s: DATA.item(i['id']) for s, i in c.p.equipment.items()}
+            self.assertIn(0, worn)
+            self.assertTrue(all(i.usable_by(c.p) and i.equip_slot == s for s, i in worn.items()), prof)
+            self.assertEqual(1 in worn, prof in (2, 5))             # shields
+            self.assertGreater(c.p.attrs[A.ATK_MAX], 12)
+
+    async def test_older_low_level_character_gets_the_gear_once(self):
+        a = await self.player('Ann')
+        p = a.p
+        for again in (False, True):
+            p.map.remove(p)
+            p.equipment.clear()
+            if not again:
+                del p.vars['starter']
+            self.world.enter(p)
+            self.assertEqual(bool(p.equipment), not again)
+
 
 if __name__ == '__main__':
     unittest.main()

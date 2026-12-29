@@ -100,9 +100,12 @@ def spawn_npc(e):
     return _base(Writer(1046, e.eid), F_NPC, e).u32(e.npc_id).u8(0).u8(0).build()
 
 
+COLLECT = 10                       # kind of a monster that is searched, not fought (+0x1E32): own cursor, and the cast bar goes with the result
+
+
 def spawn_monster(e):
     w = _fighter(_base(Writer(1046, e.eid), getattr(e, 'flags', F_MONSTER), e), e)
-    return _buffs(w.u32(e.monster_id).u16(0).string(getattr(e, 'label', '')).u8(0), e).build()     # label: driver of a vehicle
+    return _buffs(w.u32(e.monster_id).u16(COLLECT if e.row.kind == 'collection' else 0).string(getattr(e, 'label', '')).u8(0), e).build()     # label: driver of a vehicle
 
 
 def guild_marks(e):

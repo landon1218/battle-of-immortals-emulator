@@ -112,6 +112,7 @@ class Core(ServerTest):
     async def test_items(self):
         a = await self.player('Ann')
         p, bags = self.world.players[a.eid], self.world.bags
+        p.equipment.clear()                              # what a new character wears
         give_levels(self.srv, a, 20)
         sword = next(i for i in self.world.item_pool.by_level[15] if i.type == 1 and i.class_mask >> 1 & 1)
         self.assertTrue(bags.give_new(p, sword.id))

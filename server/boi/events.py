@@ -1,6 +1,7 @@
 """What happens around fights: experience, levels, loot, death and revival."""
 import logging
 import random
+import re
 import time
 
 from . import attrs as A
@@ -17,6 +18,7 @@ log = logging.getLogger('events')
 PACK_LIFE = 60.0
 
 
+CONTAINER = re.compile(r'\b(pots?|chests?|treasure|crate|barrel|urn|jar|vases?|casket|box)\b', re.I)
 NODE_LOOT = {}             # monster id of a chest or node -> fn(world, player) -> [(item id, count)], of other systems
 EXTRA_LOOT = []            # fn(monster, party) -> [(item id, count)] on top of the usual loot
 
@@ -77,7 +79,7 @@ class Events:
         if mo.row.kind == 'collection':
             self.world.emit('kill', killer, mo)
             own = NODE_LOOT.get(mo.monster_id)
-            found = own(self.world, killer) if own else self.gathered(mo)
+            found = own(self.world, killer) if own else self.gathered(mo, killer.level)
             items = self.world.quests.drops(killer, mo) or [it for i, n in found if (it := self.world.new_item(i, n))]
             for it in items:
                 self.world.bags.give(killer, it, 6)
@@ -92,11 +94,14 @@ class Events:
             self.world.emit('kill', q, mo)
         self.drop(killer, mo, party)
 
-    @staticmethod
-    def gathered(mo):
-        """A node gives the material it is named after ("Copper Ore"); chests give a potion."""
+    def gathered(self, mo, level):
+        """A node gives the material it is named after ("Copper Ore"); pots and chests give a potion."""
         same = [i for i in DATA.item_infos.values() if i.type in (9, 12) and i.name and i.name.lower() == mo.name.strip().lower()]
-        return [(same[0].id, random.randint(1, 3))] if same else []
+        if same:
+            return [(same[0].id, random.randint(1, 3))]
+        if CONTAINER.search(mo.name):
+            return [(self.world.item_pool.potion(level, random.random() < .5), random.randint(1, 2))]
+        return []
 
     def roll(self, mo, party):
         """Loot. The real drop tables lived on the server; this draws items by level from item.dat."""

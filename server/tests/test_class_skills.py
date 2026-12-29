@@ -1,6 +1,7 @@
 """Skills with rules of their own (systems/class_skills.py), and every other class skill once."""
 import asyncio
 import unittest
+from unittest import mock
 
 from fake_client import A, ServerTest, give_levels
 from boi import combat
@@ -78,8 +79,9 @@ class ClassSkills(ServerTest):
         mo = self.foe(p, 4)
         mo.hp = mo.max_hp = 10 ** 7
         p.sp = p.max_sp
-        self.cast(p, mo, 12002)
-        await c.quiet(BOOK.get(12002, 1).cast_ms / 1000 + .4)
+        with mock.patch('boi.combat.random.random', return_value=.5):         # one blow in twenty misses; that is not what is tested
+            self.cast(p, mo, 12002)
+            await c.quiet(BOOK.get(12002, 1).cast_ms / 1000 + .4)
         self.assertLess(mo.hp, mo.max_hp)
         self.cast(p, None, 12020)
         self.assertEqual(p.buffs[14020].charges, 5)

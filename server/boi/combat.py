@@ -17,6 +17,7 @@ log = logging.getLogger('combat')
 OK, E_TARGET_GONE, E_NO_SKILL, E_MP, E_XP, E_COOLDOWN, E_SILENCE, E_STUN, E_RANGE, E_CANNOT, E_DEAD, E_IMMUNE, E_NEED_TARGET = \
     0, 6, 9, 100, 101, 103, 105, 113, 201, 205, 210, 220, 255
 MISS, LUCKY, HOLY, CRIT = 1, 4, 8, 16          # hit type bits read by 0x57B9B0
+INTERRUPTED = 2                                # with phase RESULT: hides the cast bar, has no text
 CAST, RESULT, BOTH = 0, 1, 2                   # 11003 +0x21
 NODE_REST = .4                                 # the client walks right up to a node after the click; wait until it stands
 AGGRO, LEASH, MELEE = 9.0, 32.0, 2.6
@@ -35,6 +36,13 @@ def skill_packet(caster, skill, phase, hits=(), x=None, y=None, error=OK, eid=No
     for t, dmg, kind in hits:
         w.u32(t.eid).i32(t.hp).i32(t.mp).i32(t.sp).i32(dmg).u8(kind)
     return w.build()
+
+
+def cast_packet(p, s, t=None, x=None, y=None):
+    """11003 at the start of a cast. The client shows the cast bar and the animation only when a target is named (0x6DD1A0 sends packets
+    without one to 0x6D3E20, which knows neither); a skill without a target is cast on oneself, one on the ground names nobody."""
+    on = t if t is not None else p if x is None else None
+    return skill_packet(p, s, CAST, [(on, 0, 0)] if on is not None else (), x, y)
 
 
 def status_packet(target, source, status_id, level, kind, amount=0, duration=0):
@@ -154,6 +162,19 @@ class Combat:
             id, level = skill_id, 1
         p.send(skill_packet(p, s or Unknown, CAST, error=code))
 
+    def cast(self, p, s, t, seconds, done, x=None, y=None):
+        """Show the cast bar and call done() at its end unless something interrupts it."""
+        p.casting = token = object()
+        p.cast_skill, p.cast_on = s, t
+        p.map.broadcast(p, cast_packet(p, s, t, x, y))
+        self.pending.append((time.monotonic() + seconds, lambda: p.casting is token and done()))
+
+    def interrupt(self, p):
+        """The player walks off: 11003 with result 2 in the second phase takes the bar away and ends the animation (0x6E3E00)."""
+        if p.casting:
+            p.casting = None
+            p.map.broadcast(p, skill_packet(p, p.cast_skill, RESULT, error=INTERRUPTED))
+
     def use(self, p, target_id, skill_id, x=None, y=None):
         now = time.monotonic()
         level = p.skills.get(skill_id, 0)
@@ -211,10 +232,7 @@ class Combat:
                     p.send(P.attributes(p.eid, {A.HP: p.hp, A.MP: p.mp, A.SP: p.sp}))
             if not s.cast_ms:
                 return run()
-            p.map.broadcast(p, skill_packet(p, s, CAST, x=x, y=y))
-            p.casting = token = object()
-            self.pending.append((now + s.cast_ms / 1000, lambda: p.casting is token and run()))
-            return
+            return self.cast(p, s, t, s.cast_ms / 1000, run, x, y)
         if s.dash and t is not None:
             d = max(.01, p.distance(t))
             k = max(0, d - 1.5) / d
@@ -223,9 +241,7 @@ class Combat:
             for pkt in P.positions([P.place(p)]):
                 p.send(pkt)
         if s.cast_ms:
-            p.map.broadcast(p, skill_packet(p, s, CAST, x=x, y=y))
-            p.casting = token = object()
-            self.pending.append((now + s.cast_ms / 1000, lambda: p.casting is token and self.resolve(p, t, s, x, y, RESULT)))
+            self.cast(p, s, t, s.cast_ms / 1000, lambda: self.resolve(p, t, s, x, y, RESULT), x, y)
         else:
             self.resolve(p, t, s, x, y, BOTH)
 
@@ -237,19 +253,19 @@ class Combat:
                 p.map.broadcast(p, skill_packet(p, s, BOTH))
                 fn(self.world, p, True)
                 return
-            p.casting = token = object()
-            p.map.broadcast(p, skill_packet(p, s, CAST))
 
             def done():
-                if p.casting is token and not p.dead:
-                    p.casting = None
+                p.casting = None
+                if not p.dead:
                     p.map.broadcast(p, skill_packet(p, s, RESULT))
                     fn(self.world, p, True)
-            self.pending.append((now + s.cast_ms / 1000, done))
+            self.cast(p, s, None, s.cast_ms / 1000, done)
 
     def gather(self, p, t, skill_id, now):
         """Herbs, ores, chests: a cast bar with the skill the monster table names, then the node is used up."""
         s = BOOK.get(t.row.gather_skill or skill_id, 1) or BOOK.get(9914, 1)
+        if p.casting and p.cast_on is t:
+            return                                        # clicked again while the bar runs
         if t.dead:
             return self.fail(p, s, E_TARGET_GONE)
         if not technology.may_gather(p, t.row):
@@ -260,18 +276,18 @@ class Combat:
         if hasattr(game, 'may_gather') and not game.may_gather(p, t):
             return self.fail(p, s, E_CANNOT)
         p.face(t.x, t.y)
-        p.casting = token = object()
-        p.map.broadcast(p, skill_packet(p, s, CAST))
 
         def done():
-            if p.casting is token and not t.dead and p.map is t.map:
-                p.casting = None
+            p.casting = None
+            if not t.dead and p.map is t.map:
+                t.hp = 0                                  # with life left the client would search it again at once
                 p.map.broadcast(p, skill_packet(p, s, RESULT, [(t, 0, 0)]))
                 if hasattr(game, 'gathered') and game.gathered(p, t):
+                    t.hp = t.max_hp
                     return
                 t.hate = {p.eid: 1}
                 self.kill(p, t)
-        self.pending.append((now + (s.cast_ms or 2000) / 1000, done))
+        self.cast(p, s, t, (s.cast_ms or 2000) / 1000, done)
 
     def auto_attack(self, p, now):
         """Normal attacks repeat until the target is gone, the player walks off or does something else."""

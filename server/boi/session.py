@@ -257,7 +257,7 @@ def move(world, p, x, y, stop):
     p.face(x, y)
     p.x, p.y, p.moving = x, y, not stop
     if dist > .3:
-        p.casting = None
+        world.combat.interrupt(p)
     if p.auto:                             # the walk up to the target comes after the attack order; only leaving cancels it
         gap = p.distance(p.auto)
         if not stop and gap > p.auto_gap + .2:

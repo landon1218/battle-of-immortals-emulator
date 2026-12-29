@@ -88,7 +88,7 @@ Buff block (0x5EC7A0): `u16 count, {u32 skill id, u8 level}*`.
 
 | opcode | after the base block |
 |---|---|
-| 1046 (0x416) monster | fighter, u32 monster id, u16, str, u8, buffs |
+| 1046 (0x416) monster | fighter, u32 monster id, u16 kind (+0x1E32: 10 = searched, not fought: own cursor, cast bar ends with the result), str, u8, buffs |
 | 1046 pet | fighter, u64 guid, u32, u32, u8, u8, u16, buffs |
 | 1046 NPC | u32 npc id, u8, u8; if 0x80: look block + u16 u8 u8 u8 u8; if 0x100: u8, str |
 | 1047 (0x417) player | player block (0x5DF4C0), equipment block (0x5DF960), buffs |
@@ -137,7 +137,7 @@ The client's own offline builder 0x44BFA0 ("LocalRole") fills a valid default re
 | opcode | dir | layout |
 |---|---|---|
 | 11002 (30) | C>S | use skill: u32 caster @0C (own or pet id), u32 target @10, u16 skill @14, f32 x, y @16. One per 501 ms. Skills 9905 (catch) and 9552 go elsewhere |
-| 11003 | S>C | u32 caster @0C, hp/mp/xp @10 @14 @18, u16 skill @1C, u8 level @1E, u8 targets @1F (<= 32), u8 result @20 (`eEr_Skill_%d`), u8 phase @21 (0 cast, 1 result, 2 both), f32 x, y @22, targets @2A x 0x15 {u32 id, i32 hp, mp, xp, i32 damage (<0 heals), u8 hit type: 1 miss, 4 lucky, 8 holy, 16 crit} |
+| 11003 | S>C | u32 caster @0C, hp/mp/xp @10 @14 @18, u16 skill @1C, u8 level @1E, u8 targets @1F (<= 32), u8 result @20 (`eEr_Skill_%d`), u8 phase @21 (0 cast, 1 result, 2 both), f32 x, y @22, targets @2A x 0x15 {u32 id, i32 hp, mp, xp, i32 damage (<0 heals), u8 hit type: 1 miss, 4 lucky, 8 holy, 16 crit}. Phase 0 shows cast bar and animation only when it names a target (the caster for skills on oneself); without targets it is a ground skill (0x6D3E20). Result 2 in phase 1 = interrupted: takes the bar away. The result on a used-up node must carry hp 0, else the client searches it again |
 | 11004 (44) | S>C | status: u32 target @0C, u32 source @10, i32 hp, mp, xp @14, u16 status @20, u8 level @22, u8 kind @23 (0/1 add, 2 remove), i32 amount @24, u32 duration ms @28 |
 | 1145 (13) | S>C | header id died |
 | 18602 | S>C | death dialog, stream: u32 items, u32 coins lost, u32 exp lost [order H], str killer, u8 cause, u8, {u32 item, u8}* |
