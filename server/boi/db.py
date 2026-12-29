@@ -23,6 +23,10 @@ class Database:
         self.con.row_factory = sqlite3.Row
         self.con.execute('PRAGMA busy_timeout=15000')
         self.con.execute('PRAGMA journal_mode=WAL')
+        self.con.execute('PRAGMA synchronous=NORMAL')
+        self.con.execute('PRAGMA cache_size=-262144')
+        self.con.execute('PRAGMA temp_store=MEMORY')
+        self.con.execute('PRAGMA mmap_size=268435456')
         self.con.executescript(SCHEMA)
         if not self.con.execute("SELECT 1 FROM sqlite_sequence WHERE name='roles'").fetchone():
             self.con.execute("INSERT INTO sqlite_sequence(name, seq) VALUES('roles', ?)", (FIRST_ROLE_ID - 1,))

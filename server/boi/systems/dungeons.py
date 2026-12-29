@@ -18,6 +18,7 @@ from ..data import DATA, OpenGrid
 from ..entities import Monster, Npc
 from ..chat import command_
 from ..social import text
+from . import scripts
 
 log = logging.getLogger('dungeons')
 PER_DAY = 3                    # entries per dungeon and day
@@ -29,6 +30,7 @@ LINGER = 180.0                 # an empty dungeon waits this long for its party
 STEP = 2                       # grid cells per search step
 CELL = 1.5625                  # cells per world unit
 EXIT = re.compile(r'exit|leave|to atlantis|return|teleporter|greeter|agent|jail keeper', re.I)
+ANYTIME = {222, 223, 226, 232}    # original dungeons anybody can enter any day, even alone; of others ours stay as well
 PORTAL_NPC = 1986              # an NPC of the client named "Portal"
 STAIRS_CHECKPOINT = 5
 
@@ -346,15 +348,17 @@ def climb(world, p, floor):
 
 # -- hooks
 def options(world, p, npc):
-    out = []
+    out, own, real = [], hasattr(npc, 'lines'), scripts.leads_to(npc.npc_id)
     for t, to, xy in getattr(npc, 'lines', ()):
         out.append((t, (lambda: world.leave_instance(p)) if to is None else (lambda to=to, xy=xy: world.teleport(p, to.id, *xy, to))))
-    for t, to, level in D.DOORS.get(npc.npc_id, ()) if not hasattr(npc, 'lines') else ():
+    for t, to, level in D.DOORS.get(npc.npc_id, ()) if not own and not scripts.travels(npc.npc_id) else ():
         out.append((t + (' (LV%d+)' % level if level > 1 else ''), lambda to=to, level=level: door(world, p, to, level)))
-    for other in D.LINKS.get(npc.npc_id, ()):
+    for other in D.LINKS.get(npc.npc_id, ()) if not scripts.travels(npc.npc_id) else ():
         r = DATA.npcs[other]
         out.append(('To the array at %d, %d' % (r.x / 2.56, r.y / 2.56), lambda r=r: world.teleport(p, r.map, r.x + 2, r.y + 2)))
     for d in BY_NPC.get(npc.npc_id, ()):
+        if real & ANYTIME & set(d.maps):                          # the original dungeon runs by its own scripts
+            continue
         for mode, (need, *_) in d.modes.items():
             label = '%s%s (LV%d+%s)' % (d.name, ', ' + mode if len(d.modes) > 1 else '', d.level, ', %d players' % need if need > 1 else '')
             out.append((label, lambda d=d, mode=mode: start(world, p, npc, d, mode)))

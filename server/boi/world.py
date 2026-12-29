@@ -11,6 +11,7 @@ from .data import DATA
 from .entities import Monster, Npc, Player
 from .gear import COMPASS, new_random, sockets
 from .items import new_guid
+from .real import REAL
 
 log = logging.getLogger('world')
 VIEW = 45.0            # world units; entities further away are not sent to a client
@@ -58,9 +59,22 @@ class MapInstance:
             if row.map == map_id:
                 self.add(Npc(row))
         rng = random.Random(map_id)
-        for mid, x, y in DATA.monster_points.get(map_id, []):
+        real, taken = REAL.spawns.get(map_id, ()), set()
+        for mid, x, y, back, strolls, ai in real:                        # the original server's own list: every single monster
+            row = DATA.monsters[mid]
+            if not self.grid.free(x, y):                                 # one in a hundred lies inside a rock
+                x, y = u, v = self.grid.nearest_open(x, y) or (x, y)
+                for _ in range(30):
+                    if (x, y) not in taken:
+                        break
+                    x, y = self.grid.nearest_free(u + rng.uniform(-5, 5), v + rng.uniform(-5, 5))
+                taken.add((x, y))
+            m = self.add(Monster(row, x, y))
+            m.respawn_ms, m.strolls = back or row.respawn_ms, bool(strolls)
+        kinds = {r[0] for r in real}
+        for mid, x, y in DATA.monster_points.get(map_id, []):            # newer content, or no such list: one place per kind
             row = DATA.monsters.get(mid)
-            if row:
+            if row and mid not in kinds:
                 self.spawn_group(row, x, y, 1 if row.kind == 'boss' or row.rank in (2, 6) else GROUP_SIZE, rng)
 
     def spawn_group(self, row, x, y, count, rng=random):
@@ -179,7 +193,8 @@ class MapInstance:
         for m in [m for m in self.dead if now >= m.respawn_at]:
             self.dead.remove(m)
             if not m.summoned:
-                self.add(Monster(m.row, *m.home))
+                new = self.add(Monster(m.row, *m.home))
+                new.respawn_ms, new.strolls = m.respawn_ms, m.strolls
         self.flush_moves()
 
 

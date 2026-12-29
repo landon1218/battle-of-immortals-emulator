@@ -1,9 +1,11 @@
 """Doors, dungeons, Endless Stairs and monster skills."""
 import unittest
+from unittest import mock
 
 from fake_client import ServerTest, give_levels
 from boi import dungeon_data as D
 from boi.data import DATA
+from boi.real import REAL
 from boi.systems import dungeons as G
 
 
@@ -44,9 +46,10 @@ class Dungeons(ServerTest):
         self.assertEqual((await a.expect(1020)).get('I', 12), 59)
         await a.loaded()
         arsik = await self.beside(a, 200)
-        await self.ask(a, arsik, 'Return to Atlantis')
+        await self.ask(a, arsik, 'Exit Foraging Grounds' if REAL.scripts['npc'] else 'Return to Atlantis')
         self.assertEqual((await a.expect(1020)).get('I', 12), 475)
 
+    @mock.patch.object(G, 'ANYTIME', set())                      # ours, not the original one
     async def test_clear_a_dungeon(self):
         a = await self.player('Ann')
         p = give_levels(self.srv, a, 60)
@@ -73,6 +76,7 @@ class Dungeons(ServerTest):
         await self.ask(a, way_out.eid, 'Leave')
         self.assertEqual((await a.expect(1020)).get('I', 12), 7)
 
+    @mock.patch.object(G, 'ANYTIME', set())
     async def test_party_mode(self):
         cs = [await self.player(n) for n in ('Ann', 'Bob', 'Cid')]
         ps = [give_levels(self.srv, c, 60) for c in cs]

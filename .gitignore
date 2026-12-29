@@ -1,6 +1,7 @@
 # generated from your own client by tools/setup_data.py
 /re/
 /server/data/walk/
+/server/data/real/
 # local state
 /server/config.json
 /server/cache/

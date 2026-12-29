@@ -24,6 +24,9 @@ class WorldEvents(ServerTest):
     async def test_nexus_loki_feast(self):
         a = await self.player('Ann')
         p = give_levels(self.srv, a, 100)
+        for cls in W.EVENTS.values():                               # whatever the clock says
+            self.addCleanup(setattr, cls, 'due', cls.__dict__['due']) if 'due' in cls.__dict__ else self.addCleanup(delattr, cls, 'due')
+            cls.due = classmethod(lambda cls, now: False)
         for key in ('nexus', 'loki', 'feast'):
             W.start(self.world, key).forced = True
         n, l, f = (self.world.happening[k] for k in ('nexus', 'loki', 'feast'))

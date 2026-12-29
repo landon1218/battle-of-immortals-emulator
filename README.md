@@ -51,8 +51,19 @@ were played in the real client. Much of the rest has only been exercised by scri
 in particular gem removal, catching wild pets, pet skill books, PK mode, titles, emotes, gathering, guild ranks,
 the Champion, Slayer, Magus and Summoner classes, and quests after the early ones.
 
-Things the client does not contain are our own values: base stat growth, the damage formula, loot, where normal monsters stand,
-shop stock, pet catch chance, marketplace prices and similar.
+Things the client does not contain are our own values: where normal monsters stand, loot, shop stock, base stat growth, pet catch
+chance, marketplace prices and similar.
+
+### Original server data (optional)
+
+If you have a `GameServer` folder of an original server, the emulator can use its data in place of our own values:
+
+```
+python tools/data/build_real.py "D:\path\to\GameServer"
+```
+
+This writes `server/data/real`: monster spawns, drops, shops, monster and class stats, and the scripts of NPCs, items, quests and
+dungeons. None of it is part of this repository. Without it everything still runs on our own values.
 
 ## Development
 

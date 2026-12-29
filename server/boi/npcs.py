@@ -8,6 +8,7 @@ from . import attrs as A
 from . import gear
 from . import packets as P
 from .data import DATA
+from .real import REAL
 from .handlers import on
 from .items import SIZE, new_guid, pack
 from .quests import near_npc
@@ -37,6 +38,7 @@ POTIONS = list(range(6001, 6011)) + [6019, 6020, 6021, 6024, 6025, 6026]
 PET_REMEDIES = [6029, 6030, 6031, 6032]
 EXPEDITION_GOODS = [6001, 6002, 6003, 6006, 6007, 6008, 6019, 6020, 6024, 6025, 6034, 6035, 60025, 63670, 1, 2213]
 MAX_STOCK = 100
+ALMS = 100                    # the 'item' that stands for alms in item.dat's trade price
 
 
 class Shops:
@@ -48,7 +50,7 @@ class Shops:
         for pattern, ids in SERVICES:
             if pattern.search(npc.row_title):
                 out += [i for i in ids if i not in out]
-        if npc.npc_id in self.world.quests.sources.sold and SHOP not in out:
+        if (npc.npc_id in REAL.shops or npc.npc_id in self.world.quests.sources.sold) and SHOP not in out:
             out.insert(0, SHOP)
         if npc.npc_id in DATA.carries:
             out.insert(0, TELEPORT)
@@ -61,8 +63,11 @@ class Shops:
         if npc.npc_id not in self.cache:
             t, lvl = npc.row_title.lower(), SUPPLY_LEVELS.get(npc.map.id, (1, 60))
             prof = next((v for k, v in CLASSES.items() if k in t), 0)
+            real = [r[0] for r in REAL.shops.get(npc.npc_id, ()) if DATA.item(r[0])]
             ids = list(dict.fromkeys(i for i in self.world.quests.sources.sold.get(npc.npc_id, ()) if DATA.item(i)))
-            if 'pet remedy' in t:
+            if real:
+                ids = real + ids
+            elif 'pet remedy' in t:
                 ids += PET_REMEDIES
             elif prof or 'weapons dealer' in t:
                 goods = [i for l in range(lvl[0], lvl[1] + 1) for i in self.world.item_pool.by_level.get(l, ()) if i.quality <= 2 and i.price > 1]
@@ -84,6 +89,7 @@ class Shops:
 
     def talk(self, p, npc):
         """11505: quests first, then the services of this NPC."""
+        self.world.scripts.talk(p, npc)
         entries = [struct_entry(QUEST, q.id, s) for q, s in self.world.quests.offers(p, npc.npc_id)][:40]
         entries += [text_entry(t, i) for i, (t, _) in enumerate(self.options(p, npc), 1)]
         entries += [struct_entry(FUNCTION, f) for f in self.functions(npc)]
@@ -94,24 +100,44 @@ class Shops:
 
     def open(self, p, npc):
         w = Writer(16605).u16(0).u32(npc.eid)
-        ids = self.stock(npc)
+        ids, prices = self.stock(npc), self.prices(npc)
         w.u16(len(ids))
         for i in ids:
-            w.u16(i).u8(0).u32(0).u32(0).u32(0).u32(0)      # price kind 0: the client shows the item.dat price
+            w.u16(i).u8(prices[i][0]).put('4I', *prices[i][1:]) if i in prices else w.u16(i).u8(0).put('4I', 0, 0, 0, 0)      # kind 0: the client shows the item.dat price
         p.send(w.build())
         self.show_buyback(p, npc.eid)
 
+    @staticmethod
+    def prices(npc):
+        """item id -> (1, reputation paid with, amount, reputation needed, amount) of what is not sold for its item.dat price."""
+        return {r[0]: tuple(r[1:6]) for r in REAL.shops.get(npc.npc_id, ()) if r[1] == 1}
+
     def buy(self, p, npc, item_id, count):
+        """Error numbers as in the client's messages: 2 coins, 5 bag full, 8 medals, 9 reputation, 10 alms."""
         info = DATA.item(item_id)
-        if not info or item_id not in self.stock(npc) or not 0 < count <= 99:
+        if not info or item_id not in self.stock(npc) or not 0 < count <= 200:
             return 1
-        cost = info.price * count
-        if p.attrs.get(A.COINS, 0) < cost:
+        bags, events, rep = self.world.bags, self.world.events, p.vars.setdefault('prestige', {})
+        price = self.prices(npc).get(item_id)
+        if price:
+            _, paid, amount, needed, least = price
+            if rep.get(str(paid), 0) < amount * count or needed and rep.get(str(needed), 0) < least:
+                return 9
+        elif info.trade:
+            item, amount = info.trade
+            if (p.attrs.get(A.ALMS, 0) if item == ALMS else bags.count(p, item)) < amount * count:
+                return 10 if item == ALMS else 8
+        elif p.attrs.get(A.COINS, 0) < info.price * count:
             return 2
-        if not self.world.bags.fits(p, [(item_id, count)]):
+        if not bags.fits(p, [(item_id, count)]):
             return 5
-        self.world.events.add(p, A.COINS, -cost)
-        self.world.bags.give_new(p, item_id, count, 8)
+        if price:
+            events.add_reputation(p, paid, -amount * count)
+        elif info.trade:
+            events.add(p, A.ALMS, -amount * count) if item == ALMS else bags.take(p, item, amount * count)
+        else:
+            events.add(p, A.COINS, -info.price * count)
+        bags.give_new(p, item_id, count, 8)
         return 0
 
     def sell(self, p, npc, guid, count):

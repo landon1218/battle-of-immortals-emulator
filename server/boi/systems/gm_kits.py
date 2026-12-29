@@ -46,7 +46,7 @@ KIT_PETS = ('Tiamat', 'Anubis', 'Athena', 'Odin', 'Latamantis', 'Scorpion')
 def _set_level(world, p, level):
     n = max(1, min(stats.MAX_LEVEL, int(level)))
     if n > p.level:
-        p.attrs[A.FREE_POINTS] = p.attrs.get(A.FREE_POINTS, 0) + (n - p.level) * stats.FREE_POINTS_PER_LEVEL
+        p.attrs[A.FREE_POINTS] = p.attrs.get(A.FREE_POINTS, 0) + sum(map(stats.free_points, range(p.level + 1, n + 1)))
     p.attrs[A.LEVEL], p.attrs[A.EXP] = n, 0
     world.combat.changed(p)
     p.hp, p.mp, p.sp = p.max_hp, p.max_mp, p.max_sp

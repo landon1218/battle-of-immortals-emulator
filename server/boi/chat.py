@@ -122,7 +122,7 @@ def _help(world, p, args, say):
 def _level(world, p, args, say):
     q = who(world, p, ' '.join(args[1:]))
     n = max(1, min(stats.MAX_LEVEL, int(args[0])))
-    q.attrs[A.FREE_POINTS] = q.attrs.get(A.FREE_POINTS, 0) + max(0, n - q.level) * stats.FREE_POINTS_PER_LEVEL
+    q.attrs[A.FREE_POINTS] = q.attrs.get(A.FREE_POINTS, 0) + sum(map(stats.free_points, range(q.level + 1, n + 1)))
     q.attrs[A.LEVEL], q.attrs[A.EXP] = n, 0
     world.combat.changed(q)
     q.hp, q.mp = q.max_hp, q.max_mp

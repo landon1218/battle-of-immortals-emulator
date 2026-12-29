@@ -12,7 +12,7 @@ from fake_client import A, ServerTest, give_levels
 from boi import forge, gear, items, packets as P, pets, stats
 from boi.data import DATA
 from boi.skills import BOOK
-from boi.systems import activities, dungeons, field_level, pet_gear, tarot
+from boi.systems import cosmos, activities, dungeons, field_level, pet_gear, tarot
 from boi.wire import Packet, Writer
 
 
@@ -151,11 +151,11 @@ class Round3SystemsTests(ServerTest):
         self.world.bags.give_new(p, 61075, 1)
         k = next(k for k, it in p.bags.items() if it['id'] == 61075)
         self.world.bags.use(p, k, 0)
-        self.assertEqual(self.world.bags.count(p, 61072), 3)
+        self.assertEqual(sum(self.world.bags.count(p, i) for i in (61072, 61073)), 3)
         self.world.bags.give_new(p, 61076, 5)
         k = next(k for k, it in p.bags.items() if it['id'] == 61076)
         self.world.bags.use(p, k, 0)
-        self.assertEqual(self.world.bags.count(p, 61072), 4)
+        self.assertEqual(sum(self.world.bags.count(p, i) for i in (61072, 61073)), 4)
 
     async def test_pet_gear_plus10_skills_removal_auction_and_22_eggs(self):
         c = await self.player('PetAuditor')
@@ -378,6 +378,8 @@ class Round3SystemsTests(ServerTest):
         self.world.bags.use(p, next(k for k, it in p.bags.items() if it['id'] == 44713), 0)
         self.assertEqual(self.world.bags.count(p, 20273), 1)
 
+        p.titles.add(21)                                    # the original Soul Badge is for Demigods
+        cosmos.state(p).update(rank=1, deity=0)
         dungeons.used(p, 'garden')[1] = 3
         self.world.bags.give_new(p, 59227, 1)
         self.world.bags.use(p, next(k for k, it in p.bags.items() if it['id'] == 59227), 0)

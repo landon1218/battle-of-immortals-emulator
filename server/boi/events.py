@@ -11,6 +11,7 @@ from . import stats
 from .data import DATA
 from .handlers import on
 from .items import pack
+from .real import REAL
 from .wire import Writer
 from .world import HOME
 
@@ -21,6 +22,16 @@ PACK_LIFE = 60.0
 CONTAINER = re.compile(r'\b(pots?|chests?|treasure|crate|barrel|urn|jar|vases?|casket|box)\b', re.I)
 NODE_LOOT = {}             # monster id of a chest or node -> fn(world, player) -> [(item id, count)], of other systems
 EXTRA_LOOT = []            # fn(monster, party) -> [(item id, count)] on top of the usual loot
+
+
+def share(n):
+    """Part of the usual chances each of n hunters has: every one finds loot of their own."""
+    return (n * .2 + .8) / n
+
+
+def stale(gap):
+    """How far a level gap (either way) has worn the chance of a drop pack."""
+    return 0 if gap < 10 else (gap - 10) * .05 if gap < 20 else (gap - 20) * .025 + .5 if gap < 30 else .9
 
 
 class DropPack:
@@ -34,6 +45,7 @@ class Events:
         self.world = world
         self.packs = {}                # pack id -> (map, DropPack)
         self.next_pack = 1
+        self.limited = (None, {})      # day, item -> how many of a limited item have dropped
 
     # -- experience
     def gain_exp(self, p, amount):
@@ -55,7 +67,7 @@ class Events:
             return False
         p.attrs[A.EXP] -= need
         p.attrs[A.LEVEL] += 1
-        p.attrs[A.FREE_POINTS] = p.attrs.get(A.FREE_POINTS, 0) + stats.FREE_POINTS_PER_LEVEL
+        p.attrs[A.FREE_POINTS] = p.attrs.get(A.FREE_POINTS, 0) + stats.free_points(p.level)
         diff = stats.recompute(p)
         p.hp, p.mp = p.max_hp, p.max_mp
         diff.update({A.LEVEL: p.level, A.EXP: p.attrs[A.EXP], A.FREE_POINTS: p.attrs[A.FREE_POINTS], A.HP: p.hp, A.MP: p.mp, A.NEXT_EXP: p.attrs[A.NEXT_EXP]})
@@ -74,12 +86,24 @@ class Events:
         p.send(P.attributes(p.eid, {attr: n}))
         return True
 
+    @staticmethod
+    def add_reputation(p, rid, n):
+        rep = p.vars.setdefault('prestige', {})
+        if rep.get(str(rid), 0) + n < 0:
+            return False
+        rep[str(rid)] = rep.get(str(rid), 0) + int(n)
+        p.send(Writer(14008).u16(rid).u32(rep[str(rid)]).build())
+        return True
+
     # -- monsters
     def monster_killed(self, killer, mo, damage):
+        self.world.emit('slain', killer, mo)
         if mo.row.kind == 'collection':
             self.world.emit('kill', killer, mo)
             own = NODE_LOOT.get(mo.monster_id)
             found = own(self.world, killer) if own else self.gathered(mo, killer.level)
+            if not own and mo.monster_id in REAL.drops['monsters']:
+                found = self.table(mo.monster_id, mo.level, killer.level)
             items = self.world.quests.drops(killer, mo) or [it for i, n in found if (it := self.world.new_item(i, n))]
             for it in items:
                 self.world.bags.give(killer, it, 6)
@@ -103,8 +127,49 @@ class Events:
             return [(self.world.item_pool.potion(level, random.random() < .5), random.randint(1, 2))]
         return []
 
+    def table(self, monster_id, level, player_level, hunters=1):
+        """Loot by the original tables, one hunter's share. Single items ignore level and party; packs do not."""
+        out, rate = [], max(0.0, float(self.world.config.get('drop_rate', 1.0)))
+        for item, chance, tries, pack_chance, wear, packs in REAL.drops['monsters'].get(monster_id, ()):
+            if item > 0:
+                out += [self.scarce(item) for _ in range(tries) if random.randrange(10000) < chance * rate]
+            left = max(0, 1 - wear / 100 * stale(abs(player_level - level)))
+            if packs and random.randrange(10000) < pack_chance * rate * share(hunters) * left:
+                for p in packs:
+                    out += self.from_pack(p)
+        return [(i, 1) for i in out if DATA.item(i)]
+
+    def from_pack(self, pack_id):
+        """Draws by weight; a drawn item leaves the pack unless the pack repeats."""
+        rows = [r for r in REAL.drops['packs'].get(pack_id, ()) if r[1] > 0]
+        if not rows:
+            return []
+        _, _, least, most, repeat = REAL.drops['packs'][pack_id][0]
+        if most < least or least < 1 and random.randrange(10000) > sum(r[1] for r in rows):
+            return []
+        out = []
+        for _ in range(random.randint(least, most)):
+            if not rows:
+                break
+            r = random.choices(rows, [r[1] for r in rows])[0]
+            out.append(self.scarce(r[0]))
+            if not repeat:
+                rows.remove(r)
+        return out
+
+    def scarce(self, item):
+        """Some items drop only so many times a day in the whole world, then something else takes their place."""
+        limit = REAL.drops['limits'].get(item)
+        if not limit:
+            return item
+        today = time.localtime().tm_yday
+        if self.limited[0] != today:
+            self.limited = (today, {})
+        n = self.limited[1][item] = self.limited[1].get(item, 0) + 1
+        return item if n <= limit[0] else limit[1]
+
     def roll(self, mo, party):
-        """Loot. The real drop tables lived on the server; this draws items by level from item.dat."""
+        """Loot without the original tables: draws items by level from item.dat."""
         out, lvl = [], mo.level
         boss = mo.row.rank >= 5 or mo.row.kind == 'boss'
         rate = max(0.0, float(self.world.config.get('drop_rate', 1.0)))
@@ -118,8 +183,6 @@ class Events:
                     out.append((i, 1))
         if random.random() < min(1.0, (.6 if boss else .05) * rate):
             out.append((1, 1))         # Fortify Crystal
-        for extra in EXTRA_LOOT:
-            out += extra(mo, party)
         return [(i, n) for i, n in out if i]
 
     def drop(self, killer, mo, party):
@@ -127,14 +190,23 @@ class Events:
         coins = int(random.uniform(.6, 1.4) * (4 + mo.level * 2.2) * (12 if mo.row.rank >= 5 else 1) * coin_rate)
         for q in party:
             self.add(q, A.COINS, max(1, coins // len(party)))
-        items = [self.world.new_item(i, n) for i, n in self.roll(mo, party)]
-        for q in party:
-            items += self.world.quests.drops(q, mo)
-        if items:
-            d = DropPack(self.next_pack, mo.x, mo.y, {it['guid']: it for it in items}, {q.eid for q in party})
-            self.next_pack += 1
-            self.packs[d.id] = (mo.map, d)
+        extra = [x for fn in EXTRA_LOOT for x in fn(mo, party)]
+        if mo.monster_id in REAL.monsters:                 # each finds a pack of their own
             for q in party:
+                self.leave(mo, [q], self.table(mo.monster_id, mo.level, q.level, len(party)) + (extra if q is killer else []))
+        else:
+            self.leave(mo, party, self.roll(mo, party) + extra)
+
+    def leave(self, mo, owners, found):
+        """Put a loot pack on the ground for its owners."""
+        self.scatter(owners, mo.map, mo.x, mo.y, [it for i, n in found if (it := self.world.new_item(i, n))] + [it for q in owners for it in self.world.quests.drops(q, mo)])
+
+    def scatter(self, owners, m, x, y, items):
+        if items:
+            d = DropPack(self.next_pack, x, y, {it['guid']: it for it in items}, {q.eid for q in owners})
+            self.next_pack += 1
+            self.packs[d.id] = (m, d)
+            for q in owners:
                 q.send(Writer(12504).u32(d.id).f32(d.x, d.y).build())
 
     def tick(self, now):

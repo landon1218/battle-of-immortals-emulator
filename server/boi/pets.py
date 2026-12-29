@@ -368,10 +368,10 @@ def stats(d):
     kind = kinds()[d['type']]
     lead = (6, 9, 8, 10, 7) if kind.magic else (10, 9, 8, 6, 7)
     base = {a: (b + n * b // 4) * (1 + pot[i] * POTENTIAL_STEP / 10000) + d['points'].get(str(a), 0) for i, (a, b) in enumerate(zip(ATTRS, lead))}
-    atk = (4 + .5 * n + .045 * n * n) * k
+    atk = (10 + 2.2 * n + .12 * n * n) * k                              # some 15 blows for a monster of its level
     s = {**base, A.MAX_HP: (60 + 14 * n + 1.35 * n * n + base[A.VIT] * 4) * k, A.MAX_MP: (80 + 12 * n + base[A.SPI] * 3) * k,
-         A.HIT: (20 + 3.4 * n + base[A.DEX] * .3) * k, A.DODGE: (8 + 2.4 * n + base[A.DEX] * .2) * k, A.CRIT: 5 + d['quality'],
-         A.DEF: (90 + 12 * n + .4 * n * n + base[A.VIT]) * k, A.MAGIC_DEF: (60 + 9 * n + .3 * n * n + base[A.SPI]) * k}
+         A.HIT: (20 + 3.4 * n + .02 * n * n + base[A.DEX] * .3) * k, A.DODGE: (8 + 2.4 * n + base[A.DEX] * .2) * k, A.CRIT: 5 + d['quality'],
+         A.DEF: (3 + n + .013 * n * n + base[A.VIT] * .1) * k, A.MAGIC_DEF: (3 + .9 * n + .012 * n * n + base[A.SPI] * .1) * k}
     power = atk + base[A.INT if kind.magic else A.STR] * .15 * k
     s.update({A.MAGIC_ATK: power} if kind.magic else {A.ATK_MIN: power * .9, A.ATK_MAX: power * 1.15, A.MAGIC_ATK: 0})
     mods = [(a, pct, flat) for sid in all_skills(d) for a, (pct, flat) in skill_mods(sid).items()]

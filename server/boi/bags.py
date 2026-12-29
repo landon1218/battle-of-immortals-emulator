@@ -286,9 +286,12 @@ class Bags:
         if group and now < p.item_cooldowns.get(group, 0) - .1:
             return
         for fn in USES:
+            answers = p.sent
             if fn(self.world, p, it, info, target):
                 if group:
                     p.item_cooldowns[group] = now + ms / 1000
+                return
+            if p.sent != answers:                                # refused, and the player was told why
                 return
 
 

@@ -125,23 +125,33 @@ class OpenGrid(WalkGrid):
 
 
 class Monster:
-    """Row of monster.slk. Columns 23+ were identified by their values, see docs/PROGRESS.md."""
+    """Row of monster.slk. The columns have the names of the original server's table, which goes over a few of the values."""
     __slots__ = ('id', 'name', 'title', 'kind', 'rank', 'level', 'exp', 'hp', 'mp', 'defence', 'magic_def', 'atk_min', 'atk_max',
-                 'magic_atk', 'hit', 'dodge', 'skill', 'respawn_ms', 'run_speed', 'walk_speed', 'gather_skill', 'gather_level', 'attacks', 'specials')
+                 'magic_atk', 'hit', 'dodge', 'crit', 'element_atk', 'element_def', 'resist', 'aggressive', 'sight', 'skill', 'respawn_ms', 'run_speed', 'walk_speed', 'gather_skill', 'gather_level', 'attacks', 'specials')
 
     def __init__(self, r, text):
         i = lambda k: _int(r[k])
         self.id, self.name, self.title = i(0), text(r[2]), text(r[3])
         self.gather_skill, self.gather_level = i(6), i(7)
         self.kind, self.rank, self.level, self.exp = r[18].replace('monstertype_', ''), i(19), max(1, i(23)), i(24)
-        self.hp, self.mp = max(1, i(31)), i(33)
-        self.defence, self.magic_def = i(34), i(35)
+        self.hp, self.mp = max(1, i(30)), i(31)
+        self.hit, self.dodge, self.crit = i(34) // 6, i(35), i(43)            # the client holds six times the accuracy
         self.atk_min, self.atk_max, self.magic_atk = i(37), i(38), i(39)
-        self.hit, self.dodge, self.skill = i(46), i(47), i(60)
+        if 0 < self.atk_max < 12 + self.level and self.level < 30:            # the client's table understates the weak ones
+            self.atk_min, self.atk_max = 16 + self.level * 4 // 5, 20 + self.level
+        self.defence, self.magic_def, self.sight = i(46), i(47), i(48) * TILE
+        self.element_atk, self.element_def, self.resist = [i(k) for k in range(50, 54)], [i(k) for k in range(54, 58)], [i(k) for k in range(91, 95)]
+        self.aggressive, self.skill = bool(i(72)), i(60)
         self.respawn_ms = i(75) or 20000   # 0 in rows that only scripts summon
         self.run_speed, self.walk_speed = _f32(r[80] or 0), _f32(r[81] or 0)
         self.attacks = [(i(k), i(k + 6) or 1) for k in (60, 61) if i(k)]          # normal attacks and how often each is chosen
         self.specials = [i(62)] if i(62) else []
+        from .real import REAL                                                # imports this module itself
+        own = REAL.monsters.get(self.id)
+        if own:
+            self.hp, self.magic_atk, self.hit = max(1, own.get('MaxHP', 0)), own.get('MagicAtk', 0), own.get('Hit', 0)
+            self.atk_min, self.atk_max = own.get('MinPhyAtk', 0), own.get('MaxPhyAtk', 0)
+            self.aggressive = bool(own.get('IfInitiative'))
 
     @property
     def fights(self):
@@ -231,12 +241,19 @@ class GameData:
 
     @cached_property
     def monster_points(self):
-        """map -> [(monster id, x, y)]. 198 rows say map 0 at 0, 0: monsters whose place the table does not know."""
+        """map -> [(monster id, x, y)], one place per kind. 198 rows say map 0 at 0, 0: monsters whose place the table does not know.
+        Kinds only the original server's own spawn lists have (boi/real.py) are added with their first place."""
+        from .real import REAL
         out = {}
         for r in self.rows('monsterpos'):
             if float(r[3]) == 0 and float(r[4]) == 0:
                 continue
             out.setdefault(int(r[2]), []).append((int(r[0]), float(r[3]), float(r[4])))
+        for m, rows in REAL.spawns.items():
+            there = out.setdefault(m, [])
+            for i, x, y, *_ in {r[0]: r for r in reversed(rows)}.values():
+                if all(i != t[0] for t in there):
+                    there.append((i, x, y))
         return out
 
     @cached_property

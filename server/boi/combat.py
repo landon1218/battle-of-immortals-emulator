@@ -25,6 +25,7 @@ HARDEST = .3                 # no blow of a monster takes more than this share o
                              # (45000 attack at 125) were made for characters the original server let grow further than our formula
 SPECIAL_EVERY = 8.0          # seconds between special attacks of a monster, the skill table says 10
 HIT_FIELD = {'fire': (A.FIRE_ATK, A.FIRE_DEF), 'ice': (A.ICE_ATK, A.ICE_DEF), 'light': (A.LIGHT_ATK, A.LIGHT_DEF), 'dark': (A.DARK_ATK, A.DARK_DEF)}
+ELEMENTS = (A.FIRE_ATK, A.ICE_ATK, A.LIGHT_ATK, A.DARK_ATK, A.FIRE_DEF, A.ICE_DEF, A.LIGHT_DEF, A.DARK_DEF, A.STUN_RES, A.SLEEP_RES, A.SILENCE_RES, A.FREEZE_RES)
 PENETRATION = {A.FIRE_ATK: A.FIRE_SUB, A.ICE_ATK: A.ICE_SUB, A.LIGHT_ATK: A.LIGHT_SUB, A.DARK_ATK: A.DARK_SUB}
 
 
@@ -84,7 +85,7 @@ class Combat:
         else:
             r = e.row
             v = {A.ATK_MIN: r.atk_min, A.ATK_MAX: max(r.atk_max, r.atk_min), A.MAGIC_ATK: r.magic_atk, A.DEF: r.defence, A.MAGIC_DEF: r.magic_def,
-                 A.HIT: r.hit, A.DODGE: r.dodge, A.CRIT: 3, A.SPEED: r.run_speed * 100}.get(k, 0)
+                 A.HIT: r.hit, A.DODGE: r.dodge, A.CRIT: r.crit, A.SPEED: r.run_speed * 100, **dict(zip(ELEMENTS, r.element_atk + r.element_def + r.resist))}.get(k, 0)
         for b in e.buffs.values():
             if k in b.mods:
                 pct, flat = b.mods[k]
@@ -95,7 +96,7 @@ class Combat:
         return any(getattr(BOOK.status(b.id, b.level), name, False) for b in e.buffs.values())
 
     def hit(self, a, t, s):
-        """-> (damage, hit type). Own formula; percentages and bonuses come from the skill tooltip."""
+        """-> (damage, hit type). The formulas of the original Line.exe (0x899530, 0x764F20); percentages and bonuses come from the skill tooltip."""
         if self.flag(t, 'immune') or SHADOW_WARD in t.buffs and s.id not in NORMAL_ATTACKS:
             return 0, MISS
         if isinstance(t, Monster):
@@ -108,28 +109,27 @@ class Combat:
                 if not b.charges and not BOOK.status(b.id, b.level).reduce:
                     self.remove_status(t, k)
                 return 0, MISS
-        acc, eva = self.stat(a, A.HIT), self.stat(t, A.DODGE)
-        chance = 0.95 if s.magic else min(.98, max(.35, .92 + (acc - eva) / (acc + eva + 60) * .5))
-        if random.random() > chance:
+        chance = 100 * .8 ** (max(0, self.stat(t, A.DODGE)) / max(1, self.stat(a, A.HIT))) + (a.level - t.level) / 100 + .5
+        if random.random() * 100 > max(10, chance):
             return 0, MISS
-        lvl = a.level
-        soak = lambda d: d / (d + 420.0 + 85 * lvl)
-        resist = lambda res, sub: max(0, min(80, self.stat(t, res) - self.stat(a, sub) / 100)) / 100      # "Physical Resistance Reduction" works for the attacker
-        dmg = 0.0
-        if s.phys:
-            d = 0 if s.ignore_def else self.stat(t, A.DEF)
-            dmg += random.uniform(self.stat(a, A.ATK_MIN), self.stat(a, A.ATK_MAX)) * s.phys / 100 * (1 - soak(d)) * (1 - resist(A.PHYS_RES, A.PHYS_SUB))
-        if s.magic:
-            dmg += self.stat(a, A.MAGIC_ATK) * random.uniform(.92, 1.08) * s.magic / 100 * (1 - soak(self.stat(t, A.MAGIC_DEF) * 3)) \
-                * (1 - resist(A.MAGIC_RES, A.MAGIC_SUB))
+        resist = lambda res, sub: max(0, min(100, self.stat(t, res) - self.stat(a, sub) / 100)) / 100      # "Physical Resistance Reduction" works for the attacker
+        dmg, least = 0.0, 1.0
+        for share, low, high, guard, res, less in ((s.phys, A.ATK_MIN, A.ATK_MAX, A.DEF, A.PHYS_RES, A.PHYS_SUB),
+                                                   (s.magic, A.MAGIC_ATK, A.MAGIC_ATK, A.MAGIC_DEF, A.MAGIC_RES, A.MAGIC_SUB)):
+            if share:
+                low, high = self.stat(a, low) * share / 100, self.stat(a, high) * share / 100
+                dmg += max(0, random.uniform(low, max(low, high)) - (0 if s.ignore_def and guard == A.DEF else self.stat(t, guard))) * (1 - resist(res, less))
+                least = max(least, high * .05)                       # armour never stops everything
         if s.curhp_pct:
             dmg += min(t.hp * s.curhp_pct / 100, s.flat or 1e9)
         else:
             dmg += s.flat
         dmg += a.max_hp * s.maxhp_pct / 100 + a.max_mp * s.maxmp_pct / 100
         for el, (atk, df) in HIT_FIELD.items():
-            eff_res = max(0, min(80, (self.stat(t, df) - self.stat(a, PENETRATION[atk])) / 100)) / 100
-            dmg += self.stat(a, atk) * (1.0 if el == s.element else .35) * (1 - eff_res)
+            n = self.stat(a, atk)
+            if n > 0:                                                    # much of it wears off, beyond that only the resistance counts
+                dmg += n * (max(.5, .5 ** (n / 4000)) + min(1, max(0, 1 - (self.stat(t, df) - self.stat(a, PENETRATION[atk])) / 10000)))
+        dmg = max(dmg, least)
         for b in t.buffs.values():
             dmg *= 1 - BOOK.status(b.id, b.level).reduce / 100
         for factor in DAMAGE:
@@ -137,7 +137,7 @@ class Combat:
         kind = 0
         roll = random.random() * 100
         if roll < self.stat(a, A.CRIT) - self.stat(t, A.CRIT_ODDS_SUB):
-            kind, dmg = CRIT, dmg * max(1.1, 1.6 + (self.stat(a, A.CRIT_HURT_ADD) - self.stat(t, A.CRIT_HURT_SUB)) / 100)
+            kind, dmg = CRIT, dmg * max(1.1, 2 + (self.stat(a, A.CRIT_HURT_ADD) - self.stat(t, A.CRIT_HURT_SUB)) / 100)
         elif roll > 100 - max(0, self.stat(a, A.LUCKY_HIT) - self.stat(t, A.LUCKY_RES)):
             kind, dmg = LUCKY, dmg * 2.2
         elif random.random() * 100 < self.stat(a, A.HOLY_HIT) - self.stat(t, A.HOLY_DEF):
@@ -490,7 +490,7 @@ class Combat:
             del e.buffs[sid]
         m.broadcast(e, Writer(1145, e.eid).u8(0).build())
         if isinstance(e, Monster):
-            e.respawn_at = time.monotonic() + max(3, e.row.respawn_ms / 1000)
+            e.respawn_at = time.monotonic() + max(3, e.respawn_ms / 1000)
             damage = {}
             for i, d in e.hate.items():
                 q = m.fighter(i)
@@ -582,12 +582,12 @@ class Combat:
             return
         mo.returning = False
         if mo.aggressive:
-            near = [p for p in m.players.values() if p.ready and not p.dead and mo.distance(p) < AGGRO and p.level <= mo.level + 10]
+            near = [p for p in m.players.values() if p.ready and not p.dead and mo.distance(p) < (mo.row.sight or AGGRO) and p.level <= mo.level + 10]
             if near:
                 mo.hate[min(near, key=mo.distance).eid] = 1
                 return
         mo.next_think = now + random.uniform(5, 14)
-        if mo.path_to is None and mo.row.walk_speed > 0:
+        if mo.path_to is None and mo.strolls and mo.row.walk_speed > 0:
             x, y = mo.home[0] + random.uniform(-6, 6), mo.home[1] + random.uniform(-6, 6)
             if m.grid.line_free(mo.x, mo.y, x, y):
                 m.walk(mo, x, y, mo.row.walk_speed)

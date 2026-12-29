@@ -295,5 +295,24 @@ Recipe = item.dat type 12: +98 2 x product, +A4 2 x count, +B0 number of materia
 Layouts at the top of `server/boi/stall.py`. Results of 16706: 1 failed, 2 no such item, 3 coins, 4 map, 5 level (20), 7 not tradeable, 10 selling and buying the same item; of 16711: 1-6, 11 too far, 12 price changed, 13 closed; of 16716: 1-5, 8, 9 bag full, 11, 12.
 Only in Atlantis (map 475), not closer than a few steps to another stall. Listed stalls (16724) can be used from anywhere for a 1 % fee.
 
+## Scripts, gates and dungeons of the original server [C]
+`server/boi/script.py` reads the script language, `server/boi/systems/scripts.py` is the host with its words. The files come from `tools/data/build_real.py`.
+
+| opcode | layout |
+|---|---|
+| 1080 | text box with a "Hint" title; used for `BC("dialogbox", ...)` |
+| 1098 | text on the screen or in the chat window |
+| 1103 | an NPC plays an animation |
+| 1177 | an effect file played at a unit, e.g. `tx_xuanli1.ini` for fireworks |
+| 1328 | `u8 gate, u8 open`: one gate of the map |
+| 1329 | `u16, u32 mask` at 0x0E: bits of all closed gates, sent after a map is loaded |
+
+Walk cells hold the gates in bits 1-7; bit 0 is "never walkable".
+
+## Rules of the original server [C]
+- Chance to hit: `100 * 0.8 ^ (dodge / accuracy) + level difference / 100 + 0.5`, at least 10 %.
+- Damage: attack less defence, at least 5 % of the attack; a critical hit counts double.
+- item.dat: trade price at +12, what it is paid with at +136.
+
 ## Message ids found at run time
 `re/opcodes_runtime.tsv` is the message registry of the running client (131 ids). Not in the static lists: 17585-17587 (pet evolution), 21703 {u8 sec, min, hour, mday, mon, wday, 5} (server clock, answers 21702), 24203-24205, 24655, 24656.

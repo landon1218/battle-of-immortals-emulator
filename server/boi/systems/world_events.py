@@ -192,6 +192,8 @@ def running(world, key):
 
 
 def start(world, key):
+    if key in world.happening:                         # one run at a time
+        world.happening.pop(key).end()
     e = world.happening[key] = EVENTS[key](world)
     e.begin()
     announce(world, e.hello)

@@ -3,6 +3,7 @@ import asyncio
 import logging
 import os
 import re
+import socket
 import time
 
 from . import attrs as A
@@ -29,6 +30,12 @@ class Session:
         self.nonce = os.urandom(16)
         self.account, self.player, self.closing = None, None, False
         self.peer = writer.get_extra_info('peername')
+        sock = writer.get_extra_info('socket')
+        if sock is not None:
+            try:
+                sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            except OSError:
+                pass
 
     def send(self, pkt):
         if not self.closing:
@@ -150,7 +157,7 @@ class Session:
             code = 1001
         elif self.db.name_taken(name):
             code = 1000
-        elif prof not in stats.GROWTH or sex > 1:
+        elif prof not in stats.CURVES or sex > 1:
             code = 1002
         else:
             role = self.db.add_role(self.account['id'], name, prof, sex, self.world.new_role_state(prof, sex, looks, pkt.get('I', 0x33)))

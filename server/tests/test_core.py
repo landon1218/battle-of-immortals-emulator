@@ -74,7 +74,7 @@ class Core(ServerTest):
         mo.hp = mo.max_hp
         await a.quiet(.1)
         self.assertIn(mo.eid, a.seen)
-        self.world.events.roll = lambda m, party: [(6001, 2), (1, 1)]
+        self.world.events.roll = self.world.events.table = lambda *a: [(6001, 2), (1, 1)]
         for _ in range(200):
             p.cooldowns.clear()
             p.hp = p.max_hp

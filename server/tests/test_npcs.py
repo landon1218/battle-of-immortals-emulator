@@ -52,6 +52,7 @@ class Npcs(ServerTest):
         npc = await self.beside(a, q.accept_npc)
         a.send(11506, 'H', q.id)
         self.assertEqual((await a.expect(11507)).get('HIB', 12), (q.id, npc, 0))
+        await a.quiet()
         a.forget()
         world.quests.killed(p, type('M', (), {'monster_id': q.targets[0][0], 'name': ''}))
         u = await a.expect(11513)
@@ -84,12 +85,13 @@ class Npcs(ServerTest):
         for _ in range(r.u16()):
             stock.append(r.u16())
             r.raw_bytes(17)
-        self.assertIn(6001, stock)
+        food, dear = (6019, 6028) if 6019 in stock else (6001, 6005)     # the original stock, or the emulator's own
+        self.assertIn(food, stock)
         coins = p.attrs[A.COINS]
-        a.send(16603, 'III', npc, 6001, 10)
+        a.send(16603, 'III', npc, food, 10)
         self.assertEqual((await a.expect(16606)).get('H', 12), 0)
-        self.assertEqual(p.attrs[A.COINS], coins - 150)
-        a.send(16603, 'III', npc, 6005, 99)
+        self.assertEqual(p.attrs[A.COINS], coins - 10 * DATA.item(food).price)
+        a.send(16603, 'III', npc, dear, 99)
         self.assertEqual((await a.expect(16606)).get('H', 12), 2)
         await a.quiet()
         guid = a.bags[0, 0][2]
@@ -101,7 +103,7 @@ class Npcs(ServerTest):
         self.assertEqual(len(sold), 0x11 + 0xAD)
         a.send(16608, 'IQ', npc, p.buyback[0]['guid'])
         self.assertEqual((await a.expect(16609)).get('H', 0x18), 0)
-        self.assertEqual(self.world.bags.count(p, 6001), 10)
+        self.assertEqual(self.world.bags.count(p, food), 10)
 
     async def test_gathering(self):
         a = await self.player('Ann')

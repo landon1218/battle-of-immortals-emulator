@@ -79,13 +79,16 @@ async def run():
                 sid = lv100_map[prof]
                 mo = p1.p.map.spawn_group(DATA.monsters[20239], p1.p.x + 2, p1.p.y, 1)[0]
                 mo.next_think = float('inf')
-                p1.p.cooldowns.clear()
-                p1.p.buffs.clear()
-                p1.p.mp = p1.p.max_mp
-                w.combat.use(p1.p, mo.eid if prof in (1, 2, 3) else p1.p.eid, sid)
-                w.combat.pending, due = [], w.combat.pending
-                for _, fn in due:
-                    fn()
+                for _ in range(8):                                    # a blow may miss
+                    p1.p.cooldowns.clear()
+                    p1.p.buffs.clear()
+                    p1.p.mp = p1.p.max_mp
+                    w.combat.use(p1.p, mo.eid if prof in (1, 2, 3) else p1.p.eid, sid)
+                    w.combat.pending, due = [], w.combat.pending
+                    for _, fn in due:
+                        fn()
+                    if mo.hp < mo.max_hp or mo.buffs or p1.p.buffs:
+                        break
                 if not (mo.hp < mo.max_hp or mo.buffs or p1.p.buffs):
                     lv100_ok = False
                 p1.p.map.remove(mo)

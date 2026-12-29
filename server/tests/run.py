@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GROUP, WORKERS = 3, 10
+GROUP, WORKERS = 4, 14
 
 
 def run(job):
@@ -28,7 +28,7 @@ with concurrent.futures.ThreadPoolExecutor(WORKERS) as ex:
         total += len(names)
         if code or 'Ran %d test' % len(names) not in err:
             bad += 1
-            print('FAILED', os.path.basename(path), ' '.join(names))
+            print('FAILED', os.path.basename(path), ' '.join(names), '(exit code %d)' % code)
             print(err)
 print('%d tests in %d groups, %d groups failed' % (total, len(jobs), bad))
 sys.exit(bad > 0)

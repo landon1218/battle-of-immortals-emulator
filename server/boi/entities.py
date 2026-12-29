@@ -64,8 +64,9 @@ class Monster(Entity):
         self.next_think = random.uniform(0, 8)
         self.next_attack = self.next_step = 0.0
         self.next_special = time.monotonic() + random.uniform(4, 10)
-        self.aggressive = row.rank >= 4 or row.kind == 'boss'      # own rule, the table has no such flag
-        self.respawn_at = 0.0
+        self.aggressive = row.aggressive
+        self.respawn_at, self.respawn_ms = 0.0, row.respawn_ms
+        self.strolls = True            # walks around its place while nothing happens
         self.returning = False
         self.summoned = False          # does not respawn
         self.still = False             # a building: never walks or attacks
@@ -117,7 +118,7 @@ class Player(Entity):
         self.invites = {}              # open questions: kind -> entity id of who asked
         self.friends = {int(k): v for k, v in s.get('friends', {}).items()}     # role id -> relation bits
         self.blocked = {int(k): v for k, v in s.get('blocked', {}).items()}     # role id -> name
-        self.gm, self.next_world_chat, self.guild = 0, 0.0, None
+        self.gm, self.next_world_chat, self.guild, self.sent = 0, 0.0, None, 0
         self.item_cooldowns = {}       # cooldown group -> monotonic time
         self.greeted, self.move_credit, self.move_time = False, 6.0, time.monotonic()
         self.quests = {int(k): v for k, v in s.get('quests', {}).items()}      # active: {'state', 'counts', 'started'}
@@ -151,4 +152,5 @@ class Player(Entity):
         return self.blocked.values()
 
     def send(self, pkt):
+        self.sent += 1
         self.session.send(pkt)

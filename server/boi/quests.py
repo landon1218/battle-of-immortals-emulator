@@ -15,6 +15,7 @@ from . import dungeon_data
 from . import packets as P
 from . import stats
 from .data import DATA
+from .real import REAL
 from .entities import Monster, Npc
 from .bags import uses
 from .handlers import on
@@ -227,7 +228,7 @@ class Quests:
         s = p.quests.get(q.id)
         if not s or s['state'] == FAILED:
             return False
-        return all(not t or s['counts'][i] >= n for i, (t, n) in enumerate(q.targets)) and all(self.world.bags.count(p, i) >= n for i, n in q.needs) \
+        return bool(s.get('forced')) or all(not t or s['counts'][i] >= n for i, (t, n) in enumerate(q.targets)) and all(self.world.bags.count(p, i) >= n for i, n in q.needs) \
             and (not q.area and not q.escort and not q.dungeon or s.get('there')) and len(s.get('seen', ())) >= len(q.visits) and s.get('hunted', 0) >= q.hunt and p.field_level >= q.need_field and (not q.need_buff or q.need_buff in p.buffs) and (not q.pet or any(d['type'] == q.pet for d in p.pets)) and p.level >= q.reach_level and p.attrs.get(A.COINS, 0) >= q.pay and time.time() >= s['started'] + q.wait
 
     def state_packet(self, p, ids, quiet=False):
@@ -304,12 +305,11 @@ class Quests:
         for i, n in items:
             self.world.bags.give_new(p, i, n)
         if q.prestige[0]:
-            rep = p.vars.setdefault('prestige', {})
-            rep[str(q.prestige[0])] = rep.get(str(q.prestige[0]), 0) + q.prestige[1]
+            self.world.events.add_reputation(p, *q.prestige)
         if q.title:
             self.world.emit('title', p, q.title)
         self.world.emit('quest', p, q)
-        if q.scripted:
+        if not self.world.scripts.reward(p, q) and q.scripted:
             self.world.events.gain_exp(p, int(stats.exp_to_next(p.level) * SCRIPT_EXP))
         if q.untold_coins:
             self.world.events.add(p, A.COINS, SCRIPT_COINS * p.level)
@@ -466,13 +466,19 @@ class Quests:
     def drops(self, p, mo):
         """Quest items a killed or gathered monster carries for this player."""
         out, sure = [], mo.row.kind in ('collection', 'boss') or mo.row.rank >= 5
+        known = {}
+        for qid, item, chance in REAL.drops['quests'].get(mo.monster_id, ()):      # the original chances
+            if qid in p.quests:
+                known[item] = max(chance, known.get(item, 0))
+                if self.missing(p, self.all[qid], item) and random.randrange(10000) < chance:
+                    out.append(item)
         for qid, items in self.sources.drops.get(mo.name, {}).items():
             if qid in p.quests:
-                out += [i for i in items if self.missing(p, self.all[qid], i) and (sure or random.random() < .6)]
+                out += [i for i in items if i not in known and self.missing(p, self.all[qid], i) and (sure or random.random() < .6)]
         for qid in p.quests:
             q = self.all[qid]
             if q.id in self.sources.anywhere and q.map in (mo.map.id, 0, 475) and abs(mo.level - max(1, q.level)) <= 15:
-                out += [i for i in self.sources.anywhere[qid] if self.missing(p, q, i) and random.random() < .25]
+                out += [i for i in self.sources.anywhere[qid] if i not in known and self.missing(p, q, i) and random.random() < .25]
         return [it for i in dict.fromkeys(out) if (it := self.world.new_item(i, 1))]
 
     def arrive(self, p):

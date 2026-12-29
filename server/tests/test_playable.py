@@ -4,6 +4,7 @@ import unittest
 
 from fake_client import A, ServerTest, give_levels, place
 from boi.data import DATA
+from boi.real import REAL
 from boi.skills import BOOK
 from boi.world import MapInstance
 
@@ -64,7 +65,8 @@ class Playable(ServerTest):
             for e in m.monsters.values():
                 self.assertTrue(m.grid.free(e.x, e.y), (map_id, e.row.name, e.x, e.y))
                 spots[round(e.x, 1), round(e.y, 1)][e.row.id] += 1
-            self.assertLessEqual(max((sum(c.values()) for c in spots.values()), default=1), 2, map_id)       # the table has two kinds on one point
+            meant = collections.Counter((round(r[1], 1), round(r[2], 1)) for r in REAL.spawns.get(map_id, ()))      # the server's list stacks a few itself
+            self.assertFalse([k for k, c in spots.items() if sum(c.values()) > max(2, meant[k])], map_id)       # the table has two kinds on one point
             self.assertNotIn((0.0, 0.0), spots)
 
     async def test_monster_walks_around_an_obstacle(self):
@@ -153,7 +155,7 @@ class Playable(ServerTest):
             self.assertIn(0, worn)
             self.assertTrue(all(i.usable_by(c.p) and i.equip_slot == s for s, i in worn.items()), prof)
             self.assertEqual(1 in worn, prof in (2, 5))             # shields
-            self.assertGreater(c.p.attrs[A.ATK_MAX], 12)
+            self.assertGreater(max(c.p.attrs[A.ATK_MAX], c.p.attrs[A.MAGIC_ATK]), 12)
 
     async def test_older_low_level_character_gets_the_gear_once(self):
         a = await self.player('Ann')

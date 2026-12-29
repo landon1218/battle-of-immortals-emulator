@@ -137,6 +137,12 @@ class Item:
         return MATERIAL if self.type in MATERIAL_TYPES else COMMON
 
     @property
+    def trade(self):
+        """(item id, count) an NPC wants for it instead of coins; id 100 stands for alms. None: coins."""
+        item, count = self._u('I', 136), self._u('I', 12)
+        return (item, count) if item and count else None
+
+    @property
     def sell_price(self):
         """The tooltip's own formula (0x8B7520)."""
         return max(1, self.price // 10000)
